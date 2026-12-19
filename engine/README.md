@@ -1,0 +1,35 @@
+# ExileLab — motor PoB2
+Adapter do motor oficial Path of Building Community PoE2 0.25.0, commit
+`9a094f80853e72e5ca4a71530363dd5ea478dcb0`. Não replica fórmulas de dano.
+O código e licenças upstream são obtidos no build e incluídos no runtime.
+As imagens da interface PoB2 são omitidas; o cálculo headless não precisa delas.
+
+## Deploy
+`vercel.json` chama `bash engine/build.sh` e gera a Build Output API v3
+com o site estático e a função /api/calculate. Precisa de ambiente Linux x64,
+git, gcc, make e acesso aos repositórios públicos oficiais durante o build.
+O motor recebe XML e overrides permitidos; responde com os outputs, condições,
+versão/commit, hash SHA-256 e breakdown limitado sem referências internas.
+A função tem limites de entrada, saída e tempo. O site não exige login; não
+compartilhe XML com informações pessoais desnecessárias. Nenhum arquivo de
+build de jogador é incluído no repositório.
+
+## Uso
+Laboratório → Simular combate → cenário e habilidade principal → condições
+→ calcular → relatório completo. A fonte é o XML original; hipóteses de itens
+feitas apenas no Lab exigem reimportação do PoB2.
+Nome de boss é uma etiqueta; o PoB2 0.25.0 fornece categorias genéricas de
+inimigos. Os presets de ataques de bosses encontrados no código incluem
+dados legados de PoE1 e não são usados como se fossem bosses do PoE2.
+Condições de Freeze, Shock e cargas forçadas não demonstram uptime real.
+
+## Local (Linux/WSL)
+Execute `bash engine/build.sh` e depois
+`EXILE_ENGINE_ROOT="$PWD/.vercel/output/functions/api/calculate.func/runtime" node engine/local.cjs`.
+Abra http://127.0.0.1:8765 e importe o backup JSON.
+O histórico é mantido no armazenamento local do navegador. Exporte backup
+regularmente; se o limite de armazenamento for atingido, a interface avisa.
+
+Caso a API hospedada esteja indisponível, baixe o pedido na etapa 3 e execute:
+`EXILE_ENGINE_ROOT="$PWD/.vercel/output/functions/api/calculate.func/runtime" node engine/run-request.cjs pedido.json relatorio.json`.
+Importe o relatório pela opção no histórico do Laboratório.

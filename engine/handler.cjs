@@ -1,0 +1,73 @@
+'use strict';
+const path = require('node:path');
+const fs = require('node:fs');
+const {spawn} = require('node:child_process');
+const {createHash} = require('node:crypto');
+const ENGINE = {name:'Path of Building Community PoE2',version:'0.25.0',commit:'9a094f80853e72e5ca4a71530363dd5ea478dcb0',source:'https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/v0.25.0'};
+const bools = new Set(['usePowerCharges','useFrenzyCharges','useEnduranceCharges','conditionEnemyFrozen','conditionEnemyShocked','conditionEnemyChilled','conditionEnemyFireExposure','conditionEnemyColdExposure','conditionEnemyLightningExposure','conditionEnemyCursed','conditionKilledRecently','conditionEnemyFullLife','conditionEnemyLowLife','conditionEnemyHeavyStunned','conditionEnemyElectrocuted']);
+const counts = {enemyLevel:[1,85],overridePowerCharges:[1,20],overrideFrenzyCharges:[1,20],overrideEnduranceCharges:[1,20],conditionShockEffect:[1,100],conditionEnemyChilledEffect:[1,100],enemyDistance:[0,150],enemyColdResist:[0,100],enemyLightningResist:[0,100],enemyFireResist:[0,100],enemyChaosResist:[0,100]};
+const ROOT = process.env.EXILE_ENGINE_ROOT || path.join(__dirname,'runtime');
+const SRC = path.join(ROOT,'pob','src');
+const LUA = process.env.EXILE_LUA || path.join(ROOT,'bin','luajit');
+const CPATH = process.env.EXILE_CPATH || path.join(ROOT,'bin','?.so');
+function valid(payload) {
+  if (!payload || typeof payload !== 'object' || typeof payload.xml !== 'string' || payload.xml.length > 900000 || !/^\s*(?:<\?xml[^>]*\?>\s*)?<PathOfBuilding2(?:\s|>)/.test(payload.xml) || /<!DOCTYPE|<!ENTITY/i.test(payload.xml)) throw Error('XML PoB2 inválido ou acima do limite.');
+  if (!Number.isInteger(payload.group) || payload.group < 1 || payload.group > 200) throw Error('Grupo de habilidade inválido.');
+  const o = payload.overrides || {};
+  if (typeof o !== 'object' || Array.isArray(o)) throw Error('Configuração inválida.');
+  for(const [k,v] of Object.entries(o)) {
+    if (v === null && (bools.has(k)||Object.hasOwn(counts,k)||k==='enemyIsBoss')) continue;
+    if (bools.has(k) && typeof v==='boolean') continue;
+    if (Object.hasOwn(counts,k) && Number.isFinite(v) && v>=counts[k][0] && v<=counts[k][1]) continue;
+    if (k==='enemyIsBoss' && ['None','Boss','Pinnacle','Uber'].includes(v)) continue;
+    // Do not accept arbitrary engine input keys from the browser.
+    throw Error('Configuração não autorizada ou inválida: '+k);
+  }
+  if ((o.enemyIsBoss==='Pinnacle'||o.enemyIsBoss==='Uber') && o.enemyLevel!=null && o.enemyLevel<82) throw Error('Pinnacle/Uber requer nível 82–85.');
+  return {xml:payload.xml,group:payload.group,overrides:o};
+}
+function run(payload) {
+  const req = valid(payload);
+  return new Promise((resolve,reject)=>{
+    const child = spawn(LUA,[path.join(__dirname,'calculate.lua')],{cwd:SRC,env:{PATH:process.env.PATH||'',CI:'1',LUA_PATH:'../runtime/lua/?.lua;../runtime/lua/?/init.lua;;',LUA_CPATH:CPATH+';;'},stdio:['pipe','pipe','pipe']});
+    let stdout='', stderr='', done=false;
+    const timer=setTimeout(()=>{child.kill('SIGKILL'); finish(Error('O motor excedeu o limite de 25 segundos.'));},25000);
+    function finish(error,data){if(done)return;done=true;clearTimeout(timer);error?reject(error):resolve(data);}
+    child.on('error',()=>finish(Error('Motor PoB2 indisponível neste servidor.')));
+    child.stdin.on('error',()=>{});
+    child.stdout.setEncoding('utf8');child.stderr.setEncoding('utf8');
+    child.stdout.on('data',s=>{stdout+=s;if(stdout.length>12000000){child.kill('SIGKILL');finish(Error('Saída do motor excedeu o limite.'));}});
+    child.stderr.on('data',s=>{if(stderr.length<2000)stderr+=s;});
+    child.on('close',code=>{
+      if(done)return;
+      const marker='\nEXILELAB_RESULT\n';const at=stdout.lastIndexOf(marker);
+      if(code!==0||at<0)return finish(Error('PoB2 não concluiu o cálculo. Verifique a versão e a habilidade selecionada.'));
+      try{
+        const data=JSON.parse(stdout.slice(at+marker.length));
+        if(data.engineVersion!==ENGINE.version || !data.output || data.mainGroup!==req.group)throw Error('Resultado incompatível.');
+        finish(null,{schema:'exilelab/calculation/1',engine:ENGINE,calculatedAt:new Date().toISOString(),buildHash:createHash('sha256').update(req.xml).digest('hex'),requested:{group:req.group,overrides:req.overrides},...data,limitations:['Configurações forçadas são hipóteses, não garantia de aplicação em combate.','Resultados de uma habilidade/grupo; eventos de mapa e padrões reais de chefes não são simulados.','Breakdown omite objetos internos/referências do motor; XML original e saídas numéricas são preservados.']});
+      }catch(e){finish(Error('O motor devolveu um relatório inválido.'));}
+    });
+    child.stdin.end(JSON.stringify(req));
+  });
+}
+async function handler(req,res){
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Content-Type','application/json; charset=utf-8');
+  if(req.method==='GET')return res.end(JSON.stringify({engine:ENGINE,available:fs.existsSync(LUA)&&fs.existsSync(SRC)}));
+  if(req.method!=='POST'){res.statusCode=405;return res.end(JSON.stringify({error:'Método inválido'}));}
+  // Browser requests are same-origin only. No raw XML is logged or cached.
+  const origin=req.headers.origin;
+  if(origin){try{if(new URL(origin).host!==req.headers.host){res.statusCode=403;return res.end(JSON.stringify({error:'Origem inválida'}));}}catch{res.statusCode=403;return res.end('{}');}}
+  try{
+    let body=req.body;
+    if(body===undefined){let chunks=[],bytes=0;for await(const c of req){bytes+=c.length;if(bytes>1000000){res.statusCode=413;return res.end(JSON.stringify({error:'Arquivo grande demais'}));}chunks.push(c);}body=Buffer.concat(chunks).toString('utf8');}
+    if(typeof body==='string'){if(Buffer.byteLength(body)>1000000)throw Error('Arquivo grande demais');body=JSON.parse(body);}
+    if(JSON.stringify(body).length>1000000)throw Error('Arquivo grande demais');
+    valid(body);
+    const result=await run(body);
+    return res.end(JSON.stringify(result));
+  }catch(e){res.statusCode=400;return res.end(JSON.stringify({error:e.message}));}
+}
+module.exports=handler;
+module.exports.run=run;
