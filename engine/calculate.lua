@@ -13,7 +13,7 @@ end
 dofile("HeadlessWrapper.lua")
 assert(build and loadBuildFromXML, "PoB2 initialization failed")
 local json = require("dkjson")
-local request, _, err = json.decode(io.read("*a"))
+local request, _, err = json.decode(io.read("*a"), 1, json.null)
 assert(request and not err, "Invalid request")
 local function safe(value, seen, depth)
   local t = type(value)
