@@ -16,9 +16,10 @@ function valid(payload) {
   const o = payload.overrides || {};
   if (typeof o !== 'object' || Array.isArray(o)) throw Error('Configuração inválida.');
   for(const [k,v] of Object.entries(o)) {
-    if (v === null && (bools.has(k)||Object.hasOwn(counts,k)||k==='enemyIsBoss')) continue;
+    if (v === null && (bools.has(k)||Object.hasOwn(counts,k)||(k==='enemyIsBoss'||k==='resistancePenalty'))) continue;
     if (bools.has(k) && typeof v==='boolean') continue;
     if (Object.hasOwn(counts,k) && Number.isFinite(v) && v>=counts[k][0] && v<=counts[k][1]) continue;
+    if (k==='resistancePenalty' && [0,-10,-20,-30,-40,-50,-60].includes(v)) continue;
     if (k==='enemyIsBoss' && ['None','Boss','Pinnacle','Uber'].includes(v)) continue;
     // Do not accept arbitrary engine input keys from the browser.
     throw Error('Configuração não autorizada ou inválida: '+k);
