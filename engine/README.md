@@ -48,3 +48,20 @@ com o dano total simultâneo. Os relatórios não medem drops, tempo real de
 Freeze, fontes de carga nem uptime de arautos; registre os valores
 observados em jogo, separadamente. O painel Economia é um registro manual,
 sem cotações de mercado integradas.
+
+## v0.7.1 — Mercado e comparação
+Equipamentos ou Economia → Buscar melhorias. Selecione slot, orçamento,
+nível de uso, objetivo, habilidade e cenário. O Lab gera uma consulta
+ponderada para o comércio oficial, com filtros obrigatórios/excluídos e
+pesos editáveis. O catálogo inicial contém modificadores selecionados;
+a calibração opcional usa o ganho marginal de cada modificador na build
+atual, não uma estimativa exata para todas as combinações de mods.
+O navegador abre o comércio oficial; não há captura automática de
+listagens, autenticação GGG no Lab ou compra automatizada.
+Cole o texto original (em inglês) de até oito itens e informe o preço
+na mesma moeda da comparação. O motor PoB2 recalcula uma troca por vez,
+mantendo o XML original e os outros equipamentos; o relatório JSON
+contém XML, cenário, item, resultados e avisos. O score é uma métrica
+própria ponderada, não uma porcentagem de DPS; os preços são manuais.
+O motor permanece fixado na versão 0.25.0; validar dados de versões
+posteriores antes de assumir compatibilidade total.

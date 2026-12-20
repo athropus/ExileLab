@@ -115,7 +115,55 @@ local function report()
       partName=ge and ge.parts and ge.parts[sk.skillPart or 1] and ge.parts[sk.skillPart or 1].name,
       flags=clean(sk and sk.skillFlags), skillData=clean(sk and sk.skillData)}
   end
+  local marketResult
+  if request.market then
+    local m = request.market
+    local slot = assert(build.itemsTab.slots[m.slot], "Unknown market slot")
+    local calcFunc, base = tab:GetMiscCalculator()
+    local keys = {"TotalDPS","CombinedDPS","FullDPS","AverageDamage","Speed","HitChance","CritChance","PreEffectiveCritChance","CritMultiplier","FreezeBuildupAvg","ElectrocuteBuildupAvg","ShockChance","CurrentShock","CurrentChill","Life","EnergyShield","TotalEHP","Evasion","EvadeChance","DeflectChance","Armour","Mana","ManaRegenRecovery","ManaLeechRateTotal","ManaOnHit","ManaOnKill","ManaOnHitRate","ManaPerSecondCost","ManaCost","Spirit","SpiritUnreserved","SpiritReserved","Str","Dex","Int","ReqStr","ReqDex","ReqInt","ReqStrString","ReqDexString","ReqIntString","FireResist","ColdResist","LightningResist","ChaosResist","FireMaximumHitTaken","ColdMaximumHitTaken","LightningMaximumHitTaken","ChaosMaximumHitTaken","PhysicalMaximumHitTaken","EffectiveMovementSpeedMod","MovementSpeedMod"}
+    local function metrics(o)
+      local r = {}
+      for _, k in ipairs(keys) do if type(o[k])=="number" or type(o[k])=="string" then r[k]=o[k] end end
+      return clean(r)
+    end
+    local current = build.itemsTab.items[slot.selItemId]
+    marketResult = {slot=m.slot, currentItem=current and current.name, level=build.characterLevel, baseline=metrics(base), candidates={}}
+    for i, rawItem in ipairs(m.items or {}) do
+      local ok, c = pcall(function()
+        local item = new("Item"):Item(rawItem)
+        assert(item.base and item.baseName, "Base do item não reconhecida pelo motor")
+        assert(build.itemsTab:IsItemValidForSlot(item,m.slot), "Item incompatível com a posição / conjunto de armas")
+        local out = calcFunc({repSlotName=m.slot,repItem=item})
+        assert(type(out)=="table", "Sem resultado da substituição")
+        local unsupported={}
+        for _, list in ipairs({item.explicitModLines or {},item.implicitModLines or {},item.runeModLines or {},item.enchantModLines or {}}) do
+          for _, line in ipairs(list) do
+            if line.extra or line.unsupported then table.insert(unsupported,line.line) end
+          end
+        end
+        return {index=i,name=item.name or item.baseName,baseName=item.baseName,rarity=item.rarity,
+          requirements=clean(item.requirements),corrupted=item.corrupted,mirrored=item.mirrored,
+          sockets=item.itemSocketCount,output=metrics(out),unsupported=unsupported}
+      end)
+      marketResult.candidates[i]=ok and c or {index=i,error=tostring(c):gsub("^.-:%d+: ","")}
+    end
+    if m.probes then
+      marketResult.probes={}
+      for i,p in ipairs(m.probes) do
+        local ok, c = pcall(function()
+          assert(current and current.base, "Posição vazia: selecione pesos sugeridos")
+          local item = new("Item"):Item(current:BuildRaw())
+          table.insert(item.explicitModLines,{line=p.line,custom=true})
+          item:BuildAndParseRaw()
+          local out=calcFunc({repSlotName=m.slot,repItem=item})
+          return {id=p.id,value=p.value,output=metrics(out)}
+        end)
+        marketResult.probes[i]=ok and c or {id=p.id,error=tostring(c):gsub("^.-:%d+: ","")}
+      end
+    end
+  end
   return {
+    market=marketResult,
     engineVersion = launch.versionNumber,
     mainGroup = group,
     skillSelection = selectionOf(env, skill, ""),

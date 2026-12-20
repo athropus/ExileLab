@@ -27,7 +27,14 @@ function valid(payload) {
   if ((o.enemyIsBoss==='Pinnacle'||o.enemyIsBoss==='Uber') && o.enemyLevel!=null && o.enemyLevel<82) throw Error('Pinnacle/Uber requer nível 82–85.');
   const selection=payload.selection;
   if(selection!==undefined && (!selection || typeof selection!=='object' || Array.isArray(selection) || !Number.isInteger(selection.active) || Object.entries(selection).some(([k,v])=>!['active','part','statSet'].includes(k)||!Number.isInteger(v)||v<1||v>50))) throw Error('Detalhe da habilidade inválido.');
-  return {xml:payload.xml,group:payload.group,overrides:o,...(selection?{selection}:{})};
+  const market=payload.market;
+  if(market!==undefined){
+    if(!market||typeof market!=='object'||Array.isArray(market)||typeof market.slot!=='string'||!/^(Weapon [12]( Swap| Set 3)?|Helmet|Body Armour|Gloves|Boots|Amulet|Ring [123]|Belt|Charm [123]|Flask [12]|Jewel [0-9]{1,8})$/.test(market.slot)) throw Error('Posição de equipamento inválida.');
+    if(market.items!==undefined&&(!Array.isArray(market.items)||market.items.length<1||market.items.length>8||market.items.some(x=>typeof x!=='string'||x.length>16000||!/^\s*(?:Item Class:[^\n]*\r?\n)?Rarity:/im.test(x)||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(x)))) throw Error('Cole entre 1 e 8 itens no formato original em inglês (Ctrl+C).');
+    if(market.probes!==undefined&&(!Array.isArray(market.probes)||market.probes.length<1||market.probes.length>16||market.probes.some(x=>!x||typeof x!=='object'||typeof x.id!=='string'||!/^explicit\.stat_[0-9]{1,12}$/.test(x.id)||typeof x.line!=='string'||x.line.length>150||/[\x00-\x1f<>]/.test(x.line)||!Number.isFinite(x.value)||x.value<=0||x.value>1000)))throw Error('Modificadores para calibrar inválidos.');
+    if((market.items===undefined)===(market.probes===undefined))throw Error('Escolha comparação ou calibração de pesos.');
+  }
+  return {xml:payload.xml,group:payload.group,overrides:o,...(selection?{selection}:{}),...(market?{market:{slot:market.slot,...(market.items?{items:market.items}:{probes:market.probes})}}:{})};
 }
 function run(payload) {
   const req = valid(payload);
@@ -48,7 +55,7 @@ function run(payload) {
       try{
         const data=JSON.parse(stdout.slice(at+marker.length));
         if(data.engineVersion!==ENGINE.version || !data.output || data.mainGroup!==req.group || (req.selection && (data.skillSelection?.active!==req.selection.active || (req.selection.part && data.skillSelection?.part!==req.selection.part) || (req.selection.statSet && data.skillSelection?.statSet!==req.selection.statSet))))throw Error('Resultado incompatível.');
-        finish(null,{schema:'exilelab/calculation/1',engine:ENGINE,calculatedAt:new Date().toISOString(),buildHash:createHash('sha256').update(req.xml).digest('hex'),requested:{group:req.group,overrides:req.overrides,...(req.selection?{selection:req.selection}:{})},...data,limitations:['Configurações forçadas são hipóteses, não garantia de aplicação em combate.','Resultados de uma habilidade/grupo; eventos de mapa e padrões reais de chefes não são simulados.','Breakdown omite objetos internos/referências do motor; XML original e saídas numéricas são preservados.']});
+        finish(null,{schema:'exilelab/calculation/1',engine:ENGINE,calculatedAt:new Date().toISOString(),buildHash:createHash('sha256').update(req.xml).digest('hex'),requested:{group:req.group,overrides:req.overrides,...(req.selection?{selection:req.selection}:{}),...(req.market?{market:{slot:req.market.slot,count:(req.market.items||req.market.probes).length,mode:req.market.items?'compare':'weights'}}:{})},...data,limitations:['Configurações forçadas são hipóteses, não garantia de aplicação em combate.','Resultados de uma habilidade/grupo; eventos de mapa e padrões reais de chefes não são simulados.','Breakdown omite objetos internos/referências do motor; XML original e saídas numéricas são preservados.']});
       }catch(e){finish(Error('O motor devolveu um relatório inválido.'));}
     });
     child.stdin.end(JSON.stringify(req));
