@@ -65,3 +65,16 @@ contém XML, cenário, item, resultados e avisos. O score é uma métrica
 própria ponderada, não uma porcentagem de DPS; os preços são manuais.
 O motor permanece fixado na versão 0.25.0; validar dados de versões
 posteriores antes de assumir compatibilidade total.
+
+## v0.7.2 — Busca manual em primeiro plano
+Mercado → Buscar equipamentos: primeiro escolha posição/tipo, preço e
+prefixos/sufixos. O catálogo de 458 modificadores explícitos comuns deriva
+das bases, pesos de geração e identificadores de TradeSiteStats do PoB2
+fixado; o rótulo em português é descritivo e o nome inglês original pode
+ser exibido. A disponibilidade se refere a pelo menos uma base normal da
+categoria, não a todos os tipos específicos de base; o filtro explícito
+do comércio não distingue a origem de uma mesma estatística compartilhada
+por prefixos e sufixos. Modificadores exclusivos/especiais podem não constar.
+O nível de uso é opcional em Mais filtros; sem pesos automáticos por padrão.
+Comparar itens é uma aba independente, com configurações de combate
+recolhidas. A consulta de ofertas permanece no comércio oficial.
