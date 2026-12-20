@@ -59,13 +59,68 @@ local function report()
   wipeGlobalCache()
   build.calcsTab:BuildOutput()
   local tab = build.calcsTab
+  local selectedGroup = groups[build.mainSocketGroup]
+  if request.selection then
+    local sel = request.selection
+    local list = selectedGroup.displaySkillList or {}
+    local chosen = assert(list[sel.active], "Unknown active skill")
+    local effect = chosen.activeEffect
+    local granted = effect.grantedEffect
+    local source = effect.srcInstance
+    selectedGroup.mainActiveSkill = sel.active
+    selectedGroup.mainActiveSkillCalcs = sel.active
+    if sel.part then
+      assert(granted.parts and granted.parts[sel.part], "Unknown skill part")
+      source.skillPart = sel.part
+      source.skillPartCalcs = sel.part
+    end
+    if sel.statSet then
+      assert(granted.statSets and granted.statSets[sel.statSet], "Unknown stat set")
+      source.statSet = source.statSet or {}
+      source.statSetCalcs = source.statSetCalcs or {}
+      source.statSet[granted.id] = sel.statSet
+      source.statSetCalcs[granted.id] = sel.statSet
+    end
+    wipeGlobalCache()
+    tab:BuildOutput()
+  end
   local env = tab.mainEnv
   local group = build.mainSocketGroup
   local skill = groups[group]
-  local active = env.player.mainSkill and env.player.mainSkill.activeEffect
+  local mainSkill = env.player.mainSkill
+  local active = mainSkill and mainSkill.activeEffect
+  local function describeGroup(g)
+    local entries = {}
+    for i, sk in ipairs(g and g.displaySkillList or {}) do
+      local a = sk.activeEffect
+      local ge = a and a.grantedEffect
+      if ge then
+        local parts, statSets = {}, {}
+        for j,p in ipairs(ge.parts or {}) do parts[j] = {index=j,label=p.name or tostring(j)} end
+        for j,p in ipairs(ge.statSets or {}) do statSets[j] = {index=j,label=p.label or tostring(j)} end
+        entries[i] = {index=i, id=ge.id, name=ge.name, parts=parts, statSets=statSets}
+      end
+    end
+    return entries
+  end
+  local function selectionOf(e, g, suffix)
+    local sk = e and e.player and e.player.mainSkill
+    local a = sk and sk.activeEffect
+    local ge = a and a.grantedEffect
+    local inst = a and a.srcInstance
+    local sets = inst and inst["statSet"..suffix]
+    return {active=g and g["mainActiveSkill"..suffix] or 1, name=ge and ge.name,
+      id=ge and ge.id, part=sk and sk.skillPart or 1,
+      statSet=ge and sets and sets[ge.id] or 1, weaponSet=e and e.weaponSet,
+      partName=ge and ge.parts and ge.parts[sk.skillPart or 1] and ge.parts[sk.skillPart or 1].name,
+      flags=clean(sk and sk.skillFlags), skillData=clean(sk and sk.skillData)}
+  end
   return {
     engineVersion = launch.versionNumber,
     mainGroup = group,
+    skillSelection = selectionOf(env, skill, ""),
+    calcsSkillSelection = selectionOf(tab.calcsEnv, skill, "Calcs"),
+    availableSkills = describeGroup(skill),
     skill = active and active.grantedEffect and active.grantedEffect.name or (skill and skill.displayLabel),
     config = clean(conf.input),
     placeholders = clean(conf.configSets[conf.activeConfigSetId].placeholder),

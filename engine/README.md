@@ -33,3 +33,18 @@ regularmente; se o limite de armazenamento for atingido, a interface avisa.
 Caso a API hospedada esteja indisponível, baixe o pedido na etapa 3 e execute:
 `EXILE_ENGINE_ROOT="$PWD/.vercel/output/functions/api/calculate.func/runtime" node engine/run-request.cjs pedido.json relatorio.json`.
 Importe o relatório pela opção no histórico do Laboratório.
+
+## v0.7 — diagnóstico completo
+Laboratório → Coleta completa: selecione o nível/tipo de alvo, condições e
+habilidades. O adapter identifica skills internas, partes e stat sets do PoB2;
+cada variante tem uma execução independente (limite de 48 por coleta). Um
+relatório contém o XML inteiro uma única vez, seu SHA-256, parâmetros,
+metadados de seleção, saída principal e de Calcs, breakdown e erros/parciais.
+A seleção efetiva é auditada no servidor. A interface conserva o backup
+antigo e adiciona diagnósticos (IndexedDB para não saturar localStorage).
+Seleções de variantes são opcionais, validadas e não alteram o XML.
+Não confunda o DPS de uma explosão/projétil, buff ou golpe de uma sequência
+com o dano total simultâneo. Os relatórios não medem drops, tempo real de
+Freeze, fontes de carga nem uptime de arautos; registre os valores
+observados em jogo, separadamente. O painel Economia é um registro manual,
+sem cotações de mercado integradas.

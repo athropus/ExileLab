@@ -25,7 +25,9 @@ function valid(payload) {
     throw Error('Configuração não autorizada ou inválida: '+k);
   }
   if ((o.enemyIsBoss==='Pinnacle'||o.enemyIsBoss==='Uber') && o.enemyLevel!=null && o.enemyLevel<82) throw Error('Pinnacle/Uber requer nível 82–85.');
-  return {xml:payload.xml,group:payload.group,overrides:o};
+  const selection=payload.selection;
+  if(selection!==undefined && (!selection || typeof selection!=='object' || Array.isArray(selection) || !Number.isInteger(selection.active) || Object.entries(selection).some(([k,v])=>!['active','part','statSet'].includes(k)||!Number.isInteger(v)||v<1||v>50))) throw Error('Detalhe da habilidade inválido.');
+  return {xml:payload.xml,group:payload.group,overrides:o,...(selection?{selection}:{})};
 }
 function run(payload) {
   const req = valid(payload);
@@ -45,8 +47,8 @@ function run(payload) {
       if(code!==0||at<0)return finish(Error('PoB2 não concluiu o cálculo. Verifique a versão e a habilidade selecionada.'));
       try{
         const data=JSON.parse(stdout.slice(at+marker.length));
-        if(data.engineVersion!==ENGINE.version || !data.output || data.mainGroup!==req.group)throw Error('Resultado incompatível.');
-        finish(null,{schema:'exilelab/calculation/1',engine:ENGINE,calculatedAt:new Date().toISOString(),buildHash:createHash('sha256').update(req.xml).digest('hex'),requested:{group:req.group,overrides:req.overrides},...data,limitations:['Configurações forçadas são hipóteses, não garantia de aplicação em combate.','Resultados de uma habilidade/grupo; eventos de mapa e padrões reais de chefes não são simulados.','Breakdown omite objetos internos/referências do motor; XML original e saídas numéricas são preservados.']});
+        if(data.engineVersion!==ENGINE.version || !data.output || data.mainGroup!==req.group || (req.selection && (data.skillSelection?.active!==req.selection.active || (req.selection.part && data.skillSelection?.part!==req.selection.part) || (req.selection.statSet && data.skillSelection?.statSet!==req.selection.statSet))))throw Error('Resultado incompatível.');
+        finish(null,{schema:'exilelab/calculation/1',engine:ENGINE,calculatedAt:new Date().toISOString(),buildHash:createHash('sha256').update(req.xml).digest('hex'),requested:{group:req.group,overrides:req.overrides,...(req.selection?{selection:req.selection}:{})},...data,limitations:['Configurações forçadas são hipóteses, não garantia de aplicação em combate.','Resultados de uma habilidade/grupo; eventos de mapa e padrões reais de chefes não são simulados.','Breakdown omite objetos internos/referências do motor; XML original e saídas numéricas são preservados.']});
       }catch(e){finish(Error('O motor devolveu um relatório inválido.'));}
     });
     child.stdin.end(JSON.stringify(req));
