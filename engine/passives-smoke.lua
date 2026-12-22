@@ -1,4 +1,7 @@
 -- Deployment gate: synthetic empty build only, no player data.
+local adapterPath=assert(arg[1])
+-- PoB Main:Init treats arg[1] as an external build import link.
+arg[1]=nil
 local originalDofile=dofile
 function dofile(path)
   local f=assert(io.open(path,"rb"));local source=f:read("*a");f:close()
@@ -6,8 +9,10 @@ function dofile(path)
   return originalDofile(path)
 end
 dofile("HeadlessWrapper.lua")
-assert(build and build.spec and build.calcsTab.mainOutput)
-local adapter=dofile(assert(arg[1]))
+assert(build and newBuild, __mainObject__.promptMsg or "Headless bootstrap failed")
+newBuild()
+assert(build.spec and build.calcsTab and build.calcsTab.mainOutput,"Synthetic build not initialized")
+local adapter=dofile(adapterPath)
 local catalogue=adapter.run({mode="catalog",budget=5},build)
 assert(catalogue.points and #catalogue.candidates>0, "No real passive paths found")
 local target

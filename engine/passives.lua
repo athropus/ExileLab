@@ -40,7 +40,8 @@ local function route(spec,n,actual)
   if not regular(n) or n.alloc then return nil end
   -- Existing PoB path cache supplies catalogue candidates. Recompute and validate
   -- with the native allocation path for every actual test.
-  local path=actual and spec:GetAllocationPath(n,0) or n.path
+  local path
+  if actual then path=spec:GetAllocationPath(n,0) else path=n.path end
   if not path or #path==0 then return nil end
   local seen, added={},{}
   for _, p in ipairs(path) do

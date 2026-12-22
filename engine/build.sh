@@ -30,6 +30,11 @@ cp engine/calculate.lua engine/passives.lua "$func/"
 cp index.html passives.js "$out/static/"
 printf '%s\n' '{"version":3,"routes":[{"handle":"filesystem"}]}' > "$out/config.json"
 printf '%s\n' '{"runtime":"nodejs22.x","handler":"index.js","launcherType":"Nodejs","maxDuration":60,"supportsResponseStreaming":false}' > "$func/.vc-config.json"
-# Verify headless startup before publishing, with a synthetic empty build (no player data).
-(cd "$runtime/pob/src"; CI=1 LUA_PATH='../runtime/lua/?.lua;../runtime/lua/?/init.lua;;' LUA_CPATH="$runtime/bin/?.so;;" "$runtime/bin/luajit" -e 'local df=dofile;function dofile(p)local f=assert(io.open(p));local s=f:read("*a");f:close();if s:sub(1,2)=="#@" then return assert(loadstring((s:gsub("^#@[^\n]*\n",""))))() end;return df(p)end;dofile("HeadlessWrapper.lua");assert(build and loadBuildFromXML);print("PoB2 headless initialized")' </dev/null)
-(cd "$runtime/pob/src"; CI=1 LUA_PATH='../runtime/lua/?.lua;../runtime/lua/?/init.lua;;' LUA_CPATH="$runtime/bin/?.so;;" "$runtime/bin/luajit" "$root/engine/passives-smoke.lua" "$root/engine/passives.lua" </dev/null)
+# Run one native smoke test. Capture stderr and suppress noisy missing-graphic notices
+# so startup or adapter errors remain visible in Vercel logs.
+echo "Testing PoB2 headless passive allocation..."
+if ! (cd "$runtime/pob/src"; CI=1 LUA_PATH='../runtime/lua/?.lua;../runtime/lua/?/init.lua;;' LUA_CPATH="$runtime/bin/?.so;;" "$runtime/bin/luajit" "$root/engine/passives-smoke.lua" "$root/engine/passives.lua" </dev/null) >"$work/smoke.log" 2>&1; then
+  grep -v "Image .* not found" "$work/smoke.log" | tail -100 >&2 || true
+  exit 1
+fi
+grep -F 'ExileLab passive smoke test passed' "$work/smoke.log"
