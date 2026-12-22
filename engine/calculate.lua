@@ -115,6 +115,17 @@ local function report()
       partName=ge and ge.parts and ge.parts[sk.skillPart or 1] and ge.parts[sk.skillPart or 1].name,
       flags=clean(sk and sk.skillFlags), skillData=clean(sk and sk.skillData)}
   end
+  if request.passive then
+    local directory=assert(arg[0]:match("^(.*[/\\])"), "Missing adapter path")
+    local passives=dofile(directory.."passives.lua")
+    local initialSelection=selectionOf(env,skill,"")
+    local result=passives.run(request.passive,build)
+    return {
+      engineVersion=launch.versionNumber,mainGroup=group,skill=initialSelection.name,
+      skillSelection=initialSelection,config=clean(conf.input),enemyLevel=conf.enemyLevel,
+      output=result.after or result.baseline,passive=clean(result),
+    }
+  end
   local marketResult
   if request.market then
     local m = request.market

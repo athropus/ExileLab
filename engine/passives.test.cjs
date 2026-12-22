@@ -1,0 +1,24 @@
+'use strict'
+const assert=require('node:assert/strict');
+const {valid,compactOutput}=require('./handler.cjs');
+const h=require('../passives.js');
+const xml='<PathOfBuilding2></PathOfBuilding2>',base={xml,group:1,overrides:{}};
+assert.equal(valid({...base,passive:{mode:'catalog',budget:5}}).passive.budget,5);
+assert.equal(valid({...base,passive:{mode:'evaluate',budget:0,swaps:[{id:42,attribute:'Intelligence'}]}}).passive.swaps.length,1);
+assert.throws(()=>valid({...base,passive:{mode:'catalog',budget:61}}));
+assert.throws(()=>valid({...base,passive:{mode:'evaluate',budget:5,target:12,swaps:[{id:5,attribute:'Invalid'}]}}));
+assert.throws(()=>valid({...base,passive:{mode:'evaluate',budget:0,refunds:[20,20]}}));
+assert.throws(()=>valid({...base,passive:{mode:'catalog',budget:5,target:12}}));
+assert.throws(()=>valid({...base,passive:{mode:'evaluate',budget:5}}));
+assert.deepEqual(compactOutput({TotalDPS:0,Mana:123,MainHand:{AverageDamage:5,X:{big:[]}},Big:{nested:[]}}),{TotalDPS:0,Mana:123,MainHand:{AverageDamage:5}});
+const current={Str:80,Dex:120,Int:90,ReqStr:70,ReqDex:100,ReqInt:85,SpiritUnreserved:4,TotalDPS:100,EnergyShield:500,TotalEHP:1000,Life:1000,ManaRegenRecovery:50,ManaPerSecondCost:100};
+assert.equal(h.requirementStatus(current,{Int:103}).deficit,13);
+assert.equal(h.requirementStatus({...current,Int:105,Dex:105},{Int:103}).ok,true);
+assert.equal(h.requirementStatus({...current,Int:105,Dex:90},{Int:103}).ok,false);
+const attrs=Array.from({length:5},(_,i)=>({id:i+1,stats:['+5 to Dexterity'],optionDetails:[{name:'Intelligence',stats:['+5 to Intelligence']}]}));
+const suggestion=h.attributeSuggestions(attrs,current,{Int:103});
+assert.equal(suggestion.swaps.length,3);assert.equal(suggestion.totals.Int,105);assert.equal(suggestion.totals.Dex,105);
+assert.ok(h.score(current,{...current,TotalDPS:120},'damage',2)>h.score(current,{...current,TotalDPS:110},'damage',2));
+assert.equal(h.manaNet(current),-50);
+assert.equal(h.rankCandidates({objective:'damage',budget:5,refunds:[]},[{id:1,cost:6,name:'Expensive',stats:['Attack damage'],type:'Notable'},{id:2,cost:1,name:'Critical',stats:['Critical chance'],type:'Normal'}])[0].id,2);
+console.log('Passives and compact diagnostic unit tests passed');

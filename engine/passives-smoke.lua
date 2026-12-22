@@ -1,0 +1,29 @@
+-- Deployment gate: synthetic empty build only, no player data.
+local originalDofile=dofile
+function dofile(path)
+  local f=assert(io.open(path,"rb"));local source=f:read("*a");f:close()
+  if source:sub(1,2)=="#@" then return assert(loadstring((source:gsub("^#@[^\n]*\n","")),"@"..path))() end
+  return originalDofile(path)
+end
+dofile("HeadlessWrapper.lua")
+assert(build and build.spec and build.calcsTab.mainOutput)
+local adapter=dofile(assert(arg[1]))
+local catalogue=adapter.run({mode="catalog",budget=5},build)
+assert(catalogue.points and #catalogue.candidates>0, "No real passive paths found")
+local target
+for _,n in ipairs(catalogue.candidates) do if n.inBudget and n.type=="Normal" and not n.attribute then target=n.id;break end end
+assert(target,"No nearby normal passive")
+local result=adapter.run({mode="evaluate",budget=5,target=target},build)
+assert(result.netPoints>=1 and result.netPoints<=5 and result.target.id==target and result.after,"Native passive recalculation failed")
+local catalogue2=adapter.run({mode="catalog",budget=5},build)
+-- Exercise optional attribute switching when the synthetic route exposes an allocated attribute.
+for _, n in ipairs(catalogue2.attributes or {}) do
+  local choice
+  for _, a in ipairs(n.options or {}) do if (a=="Strength" or a=="Dexterity" or a=="Intelligence") and a~=n.name then choice=a;break end end
+  if choice then
+    local change=adapter.run({mode="evaluate",budget=0,swaps={{id=n.id,attribute=choice}}},build)
+    assert(change.netPoints==0 and #change.swaps==1,"Attribute swap did not preserve points")
+    break
+  end
+end
+print("ExileLab passive smoke test passed")

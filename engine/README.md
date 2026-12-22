@@ -1,6 +1,6 @@
 # ExileLab — motor PoB2
-Adapter do motor oficial Path of Building Community PoE2 0.25.0, commit
-`9a094f80853e72e5ca4a71530363dd5ea478dcb0`. Não replica fórmulas de dano.
+Adapter do motor oficial Path of Building Community PoE2 0.27.0, commit
+`fe64d19f40608af7595d4a737441c7651aa33e2f`. Não replica fórmulas de dano.
 O código e licenças upstream são obtidos no build e incluídos no runtime.
 As imagens da interface PoB2 são omitidas; o cálculo headless não precisa delas.
 
@@ -18,7 +18,7 @@ build de jogador é incluído no repositório.
 Laboratório → Simular combate → cenário e habilidade principal → condições
 → calcular → relatório completo. A fonte é o XML original; hipóteses de itens
 feitas apenas no Lab exigem reimportação do PoB2.
-Nome de boss é uma etiqueta; o PoB2 0.25.0 fornece categorias genéricas de
+Nome de boss é uma etiqueta; o PoB2 0.27.0 fornece categorias genéricas de
 inimigos. Os presets de ataques de bosses encontrados no código incluem
 dados legados de PoE1 e não são usados como se fossem bosses do PoE2.
 Condições de Freeze, Shock e cargas forçadas não demonstram uptime real.
@@ -63,7 +63,7 @@ na mesma moeda da comparação. O motor PoB2 recalcula uma troca por vez,
 mantendo o XML original e os outros equipamentos; o relatório JSON
 contém XML, cenário, item, resultados e avisos. O score é uma métrica
 própria ponderada, não uma porcentagem de DPS; os preços são manuais.
-O motor permanece fixado na versão 0.25.0; validar dados de versões
+O motor permanece fixado na versão 0.27.0; validar dados de versões
 posteriores antes de assumir compatibilidade total.
 
 ## v0.7.2 — Busca manual em primeiro plano
@@ -78,3 +78,47 @@ por prefixos e sufixos. Modificadores exclusivos/especiais podem não constar.
 O nível de uso é opcional em Mais filtros; sem pesos automáticos por padrão.
 Comparar itens é uma aba independente, com configurações de combate
 recolhidas. A consulta de ofertas permanece no comércio oficial.
+
+## v0.8.0 — Otimizador de passivas e diagnóstico compacto
+
+Motor atualizado para PoB2 0.27.0, commit fixo `fe64d19f40608af7595d4a737441c7651aa33e2f`.
+A versão inclui o reconhecimento do modificador de ataques críticos inevitáveis
+do Hinekora's Sight. As referências estáticas antigas de progressão e o
+catálogo original de comércio continuam identificados como dados da versão
+anterior; o novo otimizador obtém a árvore diretamente do motor.
+
+Laboratório → Otimizar passivas:
+1. Selecione a habilidade, o cenário, o número de pontos adicionais e o objetivo.
+2. Pesquise destinos pelo nome/modificador em inglês, inclusive keystones distantes.
+   A lista apresenta rotas candidatas nativas do PoB. Cada cálculo valida novamente
+   o caminho e a quantidade efetiva de pontos. Não há estimativa de ganho pela descrição.
+3. Informe metas mínimas de Força, Destreza e Inteligência adicionais aos requisitos
+   calculados pelo motor. Troque atributos de nós já alocados, selecione um atributo
+   para novos nós de caminho ou marque reembolsos isolados permitidos. Uma sugestão de
+   trocas simples usa somente bônus explícitos dos nós para propor a hipótese;
+   o PoB valida o resultado completo considerando equipamentos e gemas.
+4. Recalcule a alteração ou compare até oito rotas indicadas pelo objetivo.
+   A classificação considera viabilidade dos requisitos e ganho ponderado por ponto.
+   Não é uma busca exaustiva de todas as combinações nem garante ótimo global.
+5. Compare dano, defesa, mana, requisitos e caminho. Exporte a comparação JSON
+   juntamente com o XML original e hash para reprodução.
+
+A árvore original não é gravada nem modificada no navegador. Cada chamada carrega
+novamente o XML e só altera a cópia em memória. O orçamento pode representar
+pontos futuros; não se presume que estejam disponíveis no personagem atual.
+O cálculo é para a habilidade e conjunto de armas selecionados; outros conjuntos
+devem ser verificados separadamente. Rotas especiais de ascendência, escolha
+múltipla, mastery, desbloqueios condicionais e modos exclusivos de armas não são
+editadas na primeira versão. Reembolsos são restritos a nós isolados permitidos
+pela análise nativa de dependências. Chaos Inoculation é analisada como keystone,
+não implica imunidade universal a sangramento.
+
+Coleta completa passa a enviar/guardar métricas escalares, saídas por mão e
+breakdown no modo compacto por padrão; o usuário pode optar por tabelas internas
+completas antes da coleta. Exportações antigas podem ser reduzidas sem destruir
+o registro original. A versão compacta não permite recuperar as tabelas omitidas.
+Arquivos privados de builds não integram o repositório.
+
+Testes: `node engine/passives.test.cjs` valida os pedidos, ranking, requisitos,
+compactação e sugestões de troca. O build de deploy roda um smoke test de
+alocação e recálculo real com uma build sintética sem dados de jogadores.
