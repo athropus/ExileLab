@@ -44,7 +44,7 @@
    '<details><summary>Próximo objetivo: Chaos Inoculation</summary><p>Rota futura, não incluída nos cinco pontos. Ative somente após garantir ES suficiente (meta conservadora: 4.000–4.500), resistências elementais de 75% e proteção contra outros tipos de dano. CI concede imunidade ao caos, não imunidade universal a dano físico ou de sangramento.</p><button id="wCi" class="w-compact">Mostrar objetivo no mapa</button></details>';
  }
  function treeHtml(b){
-  return '<section class="panel w-tree" id="wTree"><div class="w-tree-header"><h2>Árvore de passivas</h2><button id="wOptimize" class="w-compact">Simular passivas</button><a class="w-mobile-trade shop-link" href="#wTrade">Trade ↓</a></div>'+
+  return '<section class="panel w-tree" id="wTree"><div class="w-tree-header"><h2>Árvore de passivas</h2><button id="wCombined" class="primary w-compact">Simulação combinada</button><button id="wOptimize" class="w-compact">Simular passivas</button><a class="w-mobile-trade shop-link" href="#wTrade">Trade ↓</a></div>'+
    '<p class="muted">Mapa completo do PoB2. Clique num nó para ver seus efeitos; use o zoom e arraste para navegar. O mapa não altera a build.</p>'+
    '<div class="w-tree-tools"><button id="wFull">Visão completa</button><button id="wFocus">Minha árvore</button><button id="wRouteFocus">Próximos 5</button><button id="wZoomIn" aria-label="Aproximar">＋</button><button id="wZoomOut" aria-label="Afastar">−</button><button id="wPan" aria-pressed="false">Mover no toque</button><input id="wSearch" type="search" placeholder="Buscar passiva / ID" aria-label="Buscar passiva" style="max-width:220px"><button id="wSearchGo">Buscar</button></div>'+
    '<div class="w-legend"><span><i style="background:'+color.allocated+'"></i>Alocado</span><span><i style="background:'+color.route+'"></i>Rota de 5 pontos</span><span><i style="background:'+color.future+'"></i>CI futuro</span><span><i style="background:'+color.normal+'"></i>Disponível</span></div>'+
@@ -166,7 +166,7 @@
     holder.innerHTML=targetsHtml(b)+treeHtml(b);
     if(mgmt)mgmt.before(holder);else content.append(holder);
    } else content.insertAdjacentHTML('beforeend',treeHtml(b));
-   const canvas=$('wCanvas');$('wOptimize').onclick=()=>passiveOptModal();
+   const canvas=$('wCanvas');$('wOptimize').onclick=()=>passiveOptModal();$('wCombined').onclick=()=>scenarioModal();
    getTree().then(d=>{if(canvas.isConnected)graphInstance=graph(canvas,d,b)}).catch(e=>{if(canvas.isConnected)$('wNodeDetail').textContent='Não foi possível carregar o mapa: '+e.message+'. A otimização nativa continua disponível.'});
    document.querySelectorAll('[data-wpreset]').forEach(btn=>btn.onclick=async()=>{const cap=+btn.dataset.wpreset;try{captureDock();dockDraft.slot='Body Armour';dockDraft.currency='divine';dockDraft.url=await preset(cap,b);dockResult=null;dockError='';dockRender(b);$('wTrade').scrollIntoView({block:'nearest',behavior:'smooth'});$('wTradeUrl').focus({preventScroll:true})}catch(e){dockError=e.message;dockRender(b)}});
   }

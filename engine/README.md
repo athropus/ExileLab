@@ -122,3 +122,36 @@ Arquivos privados de builds não integram o repositório.
 Testes: `node engine/passives.test.cjs` valida os pedidos, ranking, requisitos,
 compactação e sugestões de troca. O build de deploy roda um smoke test de
 alocação e recálculo real com uma build sintética sem dados de jogadores.
+
+### v0.9.1 — cenários combinados
+
+A requisição `scenario` permite `equipment` (até nove substituições de
+slots diferentes), `gems` (nível/qualidade/habilitação de gemas existentes) e
+`passive` (modo evaluate, com um ou vários destinos, reembolsos e trocas de
+atributos). O motor carrega o XML original, calcula a base, aplica todas as
+alterações no mesmo objeto de build PoB e recalcula a saída. Não soma deltas e
+não grava o personagem. A seleção `selection` continua separada, permite
+escolher o stat set, por exemplo Normal Strikes/Third Strike de Ice Strike ou
+Impact/Shockwave de Tempest Bell. Não somar o DPS dos stat sets entre si.
+
+Exemplo de corpo (junto a xml, group, overrides, detail):
+
+```json
+{"scenario":{"equipment":[{"slot":"Body Armour","item":"Rarity: Rare\nTest Robe\nVile Robe\n--------\n+83 to maximum Energy Shield"}],"passive":{"mode":"evaluate","budget":5,"targets":[116,29408,31888]},"gems":[{"group":7,"index":1,"level":15}]}}
+```
+
+`scenario.baseline` e `scenario.after` são saídas escalares nativas da mesma
+habilidade/configuração; `scenario.warnings` inclui modificadores não
+interpretados, requisitos de nível/atributos, reservas e resistências.
+Os valores que violam requisitos são hipóteses, não builds equipáveis.
+O comparador não simula progressão temporal, geração/consumo real de cargas,
+posicionamento, acertos sobre o sino, status aplicados no tempo, fases
+invulneráveis, IA de chefes ou rotas ótimas exaustivas. Flicker Strike com
+bypass de recarga pressupõe recursos disponíveis. O XML importado pode conter
+parâmetros hipotéticos, como Pinnacle abaixo do nível 82; o relatório deve
+avisar, não apresentar esse cenário como chefe de endgame real.
+
+O teste de implantação executa a validação Node e uma prova real de
+alocação/equipamento no runtime PoB. A execução local utiliza
+`EXILE_ENGINE_ROOT` apontando ao runtime criado pelo build; o servidor local
+serve os scripts e os dados da árvore.

@@ -26,8 +26,8 @@ cp "$work/utf8/LICENSE" "$runtime/bin/lua-utf8-LICENSE"
 cp -a "$work/pob/runtime/lua" "$runtime/pob/runtime/"
 (cd "$work/pob/src"; find . -type f ! -iname '*.png' ! -iname '*.jpg' ! -iname '*.webp' ! -iname '*.jpeg' ! -iname '*.dds' ! -iname '*.dds.zst' ! -iname '*.gif' ! -iname '*.psd' ! -path './Export/*' -print0 | tar --null -T - -cf -) | tar -xf - -C "$runtime/pob/src"
 cp engine/handler.cjs "$func/index.js"
-cp engine/calculate.lua engine/passives.lua "$func/"
-cp index.html passives.js workspace.js workspace.css "$out/static/"
+cp engine/calculate.lua engine/passives.lua engine/scenario.lua "$func/"
+cp index.html passives.js workspace.js workspace.css scenario.js "$out/static/"
 cp "$work/pob/LICENSE.md" "$out/static/pob-license.md"
 printf '%s\n' '{"version":3,"routes":[{"handle":"filesystem"}]}' > "$out/config.json"
 printf '%s\n' '{"runtime":"nodejs22.x","handler":"index.js","launcherType":"Nodejs","maxDuration":60,"supportsResponseStreaming":false}' > "$func/.vc-config.json"
@@ -39,6 +39,8 @@ if ! (cd "$runtime/pob/src"; CI=1 LUA_PATH='../runtime/lua/?.lua;../runtime/lua/
   exit 1
 fi
 grep -F 'ExileLab passive smoke test passed' "$work/smoke.log"
+grep -F 'ExileLab combined scenario smoke test passed' "$work/smoke.log"
+node engine/passives.test.cjs
 
 echo "Exporting complete passive tree..."
 if ! (cd "$runtime/pob/src"; CI=1 LUA_PATH='../runtime/lua/?.lua;../runtime/lua/?/init.lua;;' LUA_CPATH="$runtime/bin/?.so;;" "$runtime/bin/luajit" "$root/engine/tree-export.lua" "$out/static/tree-data.json" </dev/null) >"$work/tree.log" 2>&1; then

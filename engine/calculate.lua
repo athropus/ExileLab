@@ -84,6 +84,17 @@ local function report()
     wipeGlobalCache()
     tab:BuildOutput()
   end
+  local scenarioResult
+  if request.scenario then
+    local directory=assert(arg[0]:match("^(.*[/\\])"), "Missing adapter path")
+    local scenario=dofile(directory.."scenario.lua")
+    local passives=dofile(directory.."passives.lua")
+    local previousSkill=tab.mainEnv.player.mainSkill.activeEffect.grantedEffect.id
+    scenarioResult=scenario.apply(request.scenario,build,passives)
+    assert(build.mainSocketGroup==request.group,"Main skill changed during simulation")
+    assert(tab.mainEnv.player.mainSkill.activeEffect.grantedEffect.id==previousSkill,"Active skill changed during simulation")
+    scenario.finish(scenarioResult,build)
+  end
   local env = tab.mainEnv
   local group = build.mainSocketGroup
   local skill = groups[group]
@@ -125,6 +136,16 @@ local function report()
       skillSelection=initialSelection,config=clean(conf.input),enemyLevel=conf.enemyLevel,
       output=result.after or result.baseline,passive=clean(result),
     }
+  end
+  local configWarnings={}
+  if (conf.input.enemyIsBoss=="Pinnacle" or conf.input.enemyIsBoss=="Uber") and conf.input.enemyLevel and conf.input.enemyLevel<82 then
+    configWarnings[#configWarnings+1]="Configuração importada: Pinnacle/Uber abaixo do nível 82. Não representa um chefe final."
+  end
+  if conf.input.FlickerStrikeBypassCD and active and active.grantedEffect and active.grantedEffect.name=="Flicker Strike" then
+    configWarnings[#configWarnings+1]="Flicker Strike com bypass de recarga: dano contínuo pressupõe cargas disponíveis."
+  end
+  if (tab.mainOutput.PowerCharges or 0)>(tab.mainOutput.PowerChargesMax or 0) then
+    configWarnings[#configWarnings+1]="Cargas forçadas acima do limite."
   end
   local marketResult
   if request.market then
@@ -174,6 +195,8 @@ local function report()
     end
   end
   return {
+    scenario=scenarioResult and clean(scenarioResult),
+    configWarnings=configWarnings,
     market=marketResult,
     engineVersion = launch.versionNumber,
     mainGroup = group,
@@ -192,7 +215,14 @@ local function report()
   }
 end
 local success, result = pcall(report)
-if not success then io.stderr:write(tostring(result).."\n"); os.exit(1) end
+if not success then
+  -- Return a small, sanitized diagnostic to the adapter, instead of publishing raw
+  -- stack traces or XML. Unexpected engine errors are still treated as failure.
+  local msg=tostring(result):gsub("^.-:%d+: ","")
+  local allowed={"Unknown passive target","Route exceeds available points after refunds","No supported global allocation path","Equipment slot missing","Equipment slot inactive","Unknown item base","Item incompatible with selected slot","Equipment change was rejected","Unknown gem group","Generated skill groups cannot be edited","Unknown gem index","Only normal socketed gems are editable","Unknown native gem ID","Only a support may replace a support","Gem not recognized","Gem level was clamped by PoB","Gem quality was clamped by PoB","Gem replacement was rejected","Main skill changed during simulation","Active skill changed during simulation","Unknown skill group","Unknown stat set","Unknown skill part","Unknown active skill"}
+  for _,prefix in ipairs(allowed) do if msg:sub(1,#prefix)==prefix then io.stderr:write("EXILELAB_ERROR:"..prefix.."\n");break end end
+  os.exit(1)
+end
 local encoded = json.encode(result)
 assert(encoded, "Could not encode output")
 io.write("\nEXILELAB_RESULT\n", encoded, "\n")

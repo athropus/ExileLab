@@ -4,8 +4,9 @@ const fs = require('node:fs');
 const {spawn} = require('node:child_process');
 const {createHash} = require('node:crypto');
 const ENGINE = {name:'Path of Building Community PoE2',version:'0.27.0',commit:'fe64d19f40608af7595d4a737441c7651aa33e2f',source:'https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/v0.27.0'};
-const bools = new Set(['usePowerCharges','useFrenzyCharges','useEnduranceCharges','conditionEnemyFrozen','conditionEnemyShocked','conditionEnemyChilled','conditionEnemyFireExposure','conditionEnemyColdExposure','conditionEnemyLightningExposure','conditionEnemyCursed','conditionKilledRecently','conditionEnemyFullLife','conditionEnemyLowLife','conditionEnemyHeavyStunned','conditionEnemyElectrocuted']);
+const bools = new Set(['FlickerStrikeBypassCD','usePowerCharges','useFrenzyCharges','useEnduranceCharges','conditionEnemyFrozen','conditionEnemyShocked','conditionEnemyChilled','conditionEnemyFireExposure','conditionEnemyColdExposure','conditionEnemyLightningExposure','conditionEnemyCursed','conditionKilledRecently','conditionEnemyFullLife','conditionEnemyLowLife','conditionEnemyHeavyStunned','conditionEnemyElectrocuted']);
 const counts = {multiplierRage:[0,100],enemyLevel:[1,85],overridePowerCharges:[1,20],overrideFrenzyCharges:[1,20],overrideEnduranceCharges:[1,20],conditionShockEffect:[1,100],conditionEnemyChilledEffect:[1,100],enemyDistance:[0,150],enemyColdResist:[0,100],enemyLightningResist:[0,100],enemyFireResist:[0,100],enemyChaosResist:[0,100]};
+const integerCounts = new Set(['enemyLevel','overridePowerCharges','overrideFrenzyCharges','overrideEnduranceCharges','multiplierRage']);
 const ROOT = process.env.EXILE_ENGINE_ROOT || path.join(__dirname,'runtime');
 const SRC = path.join(ROOT,'pob','src');
 const LUA = process.env.EXILE_LUA || path.join(ROOT,'bin','luajit');
@@ -18,7 +19,7 @@ function valid(payload) {
   for(const [k,v] of Object.entries(o)) {
     if (v === null && (bools.has(k)||Object.hasOwn(counts,k)||(k==='enemyIsBoss'||k==='resistancePenalty'))) continue;
     if (bools.has(k) && typeof v==='boolean') continue;
-    if (Object.hasOwn(counts,k) && Number.isFinite(v) && v>=counts[k][0] && v<=counts[k][1]) continue;
+    if (Object.hasOwn(counts,k) && Number.isFinite(v) && (!integerCounts.has(k)||Number.isInteger(v)) && v>=counts[k][0] && v<=counts[k][1]) continue;
     if (k==='resistancePenalty' && [0,-10,-20,-30,-40,-50,-60].includes(v)) continue;
     if (k==='enemyIsBoss' && ['None','Boss','Pinnacle','Uber'].includes(v)) continue;
     // Do not accept arbitrary engine input keys from the browser.
@@ -36,22 +37,33 @@ function valid(payload) {
   }
   const detail=payload.detail??'full';
   if(!['compact','full'].includes(detail)) throw Error('Formato de relatório inválido.');
+  const scenario=payload.scenario;
   const passive=payload.passive;
   if(passive!==undefined){
-    if(market||selection||!passive||typeof passive!=='object'||Array.isArray(passive)||!['catalog','evaluate'].includes(passive.mode)||!Number.isInteger(passive.budget)||passive.budget<0||passive.budget>60)throw Error('Pedido de passivas inválido.');
-    const allowed=new Set(['mode','budget','query','target','swaps','refunds','routeAttribute']);
+    if(market||scenario||!passive||typeof passive!=='object'||Array.isArray(passive)||!['catalog','evaluate'].includes(passive.mode)||!Number.isInteger(passive.budget)||passive.budget<0||passive.budget>60)throw Error('Pedido de passivas inválido.');
+    const allowed=new Set(['mode','budget','query','target','targets','swaps','refunds','routeAttribute']);
     if(Object.keys(passive).some(k=>!allowed.has(k)))throw Error('Campo de passivas inválido.');
     const attrSet=new Set(['Strength','Dexterity','Intelligence']);
     const id=x=>Number.isInteger(x)&&x>0&&x<=2**31-1;
     if(passive.query!==undefined&&(typeof passive.query!=='string'||passive.query.length>100||/[\x00-\x1f]/.test(passive.query)))throw Error('Busca inválida.');
     if(passive.target!==undefined&&!id(passive.target))throw Error('Passiva inválida.');
+    if(passive.targets!==undefined&&(!Array.isArray(passive.targets)||!passive.targets.length||passive.targets.length>12||passive.targets.some(x=>!id(x))||new Set(passive.targets).size!==passive.targets.length||passive.target!==undefined))throw Error('Destinos de passivas inválidos.');
     if(passive.routeAttribute!==undefined&&!attrSet.has(passive.routeAttribute))throw Error('Atributo de rota inválido.');
     if(passive.swaps!==undefined&&(!Array.isArray(passive.swaps)||passive.swaps.length>20||passive.swaps.some(x=>!x||typeof x!=='object'||Object.keys(x).some(k=>!['id','attribute'].includes(k))||!id(x.id)||!attrSet.has(x.attribute))||new Set(passive.swaps.map(x=>x.id)).size!==passive.swaps.length))throw Error('Trocas de atributos inválidas.');
     if(passive.refunds!==undefined&&(!Array.isArray(passive.refunds)||passive.refunds.length>12||passive.refunds.some(x=>!id(x))||new Set(passive.refunds).size!==passive.refunds.length))throw Error('Reembolsos inválidos.');
-    if(passive.mode==='catalog'&&(passive.target!==undefined||passive.swaps!==undefined||passive.refunds!==undefined||passive.routeAttribute!==undefined))throw Error('Catálogo não altera a árvore.');
-    if(passive.mode==='evaluate'&&!passive.target&&!passive.swaps?.length&&!passive.refunds?.length)throw Error('Selecione uma alteração.');
+    if(passive.mode==='catalog'&&(passive.target!==undefined||passive.targets!==undefined||selection||passive.swaps!==undefined||passive.refunds!==undefined||passive.routeAttribute!==undefined))throw Error('Catálogo não altera a árvore.');
+    if(passive.mode==='evaluate'&&!passive.target&&!passive.targets?.length&&!passive.swaps?.length&&!passive.refunds?.length)throw Error('Selecione uma alteração.');
   }
-  return {xml:payload.xml,group:payload.group,overrides:o,detail,...(passive?{passive}:{}),...(selection?{selection}:{}),...(market?{market:{slot:market.slot,...(market.items?{items:market.items}:{probes:market.probes})}}:{})};
+  if(scenario!==undefined){
+    if(market||passive||!scenario||typeof scenario!=='object'||Array.isArray(scenario)||Object.keys(scenario).some(k=>!['equipment','gems','passive'].includes(k)))throw Error('Cenário combinado inválido.');
+    const gear=scenario.equipment||[],gems=scenario.gems||[];
+    const slotOK=x=>/^(Weapon [12]( Swap| Set 3)?|Helmet|Body Armour|Gloves|Boots|Amulet|Ring [123]|Belt)$/.test(x);
+    if(!Array.isArray(gear)||gear.length>9||gear.some(x=>!x||Object.keys(x).some(k=>!['slot','item'].includes(k))||typeof x.slot!=='string'||!slotOK(x.slot)||typeof x.item!=='string'||x.item.length>16000||!/^\s*(?:Item Class:[^\n]*\r?\n)?Rarity:/im.test(x.item)||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(x.item))||new Set(gear.map(x=>x.slot)).size!==gear.length)throw Error('Equipamentos do cenário inválidos ou repetidos.');
+    if(!Array.isArray(gems)||gems.length>16||gems.some(x=>!x||Object.keys(x).some(k=>!['group','index','level','quality','enabled','gemId'].includes(k))||!Number.isInteger(x.group)||x.group<1||x.group>200||!Number.isInteger(x.index)||x.index<1||x.index>20||(x.level!==undefined&&(!Number.isInteger(x.level)||x.level<1||x.level>40))||(x.quality!==undefined&&(!Number.isInteger(x.quality)||x.quality<0||x.quality>30))||(x.enabled!==undefined&&typeof x.enabled!=='boolean')||(x.gemId!==undefined&&(typeof x.gemId!=='string'||!/^[a-zA-Z0-9_ /-]{1,160}$/.test(x.gemId)))||(x.level===undefined&&x.quality===undefined&&x.enabled===undefined&&x.gemId===undefined))||new Set(gems.map(x=>x.group+':'+x.index)).size!==gems.length)throw Error('Alterações de gemas inválidas ou repetidas.');
+    if(scenario.passive!==undefined){if(scenario.passive.mode!=='evaluate')throw Error('Use evaluate no cenário combinado.');valid({xml:payload.xml,group:payload.group,overrides:o,passive:scenario.passive});}
+    if(!gear.length&&!gems.length&&!scenario.passive)throw Error('Selecione pelo menos uma alteração.');
+  }
+  return {xml:payload.xml,group:payload.group,overrides:o,detail,...(passive?{passive}:{}),...(scenario?{scenario}:{}),...(selection?{selection}:{}),...(market?{market:{slot:market.slot,...(market.items?{items:market.items}:{probes:market.probes})}}:{})};
 }
 function compactOutput(o){
   if(!o||typeof o!=='object')return o;
@@ -75,13 +87,14 @@ function run(payload) {
     child.on('close',code=>{
       if(done)return;
       const marker='\nEXILELAB_RESULT\n';const at=stdout.lastIndexOf(marker);
-      if(code!==0||at<0)return finish(Error('PoB2 não concluiu o cálculo. Verifique a versão e a habilidade selecionada.'));
+      if(code!==0||at<0){const diagnostic=stderr.match(/EXILELAB_ERROR:([A-Za-z0-9 /-]{1,100})/);return finish(Error(diagnostic?'Alteração rejeitada pelo PoB2: '+diagnostic[1]:'PoB2 não concluiu o cálculo. Verifique a versão e a habilidade selecionada.'));}
       try{
         const data=JSON.parse(stdout.slice(at+marker.length));
+        if(req.scenario&&(!data.scenario||!data.scenario.after||!data.scenario.baseline))throw Error('Resposta de cenário inválida.');
         if(req.passive&&(!data.passive||data.passive.mode!==req.passive.mode))throw Error('Resposta de árvore inválida.');
         if(data.engineVersion!==ENGINE.version || !data.output || data.mainGroup!==req.group || (req.selection && (data.skillSelection?.active!==req.selection.active || (req.selection.part && data.skillSelection?.part!==req.selection.part) || (req.selection.statSet && data.skillSelection?.statSet!==req.selection.statSet))))throw Error('Resultado incompatível.');
         if(req.detail==='compact'){data.output=compactOutput(data.output);data.calcsOutput=compactOutput(data.calcsOutput);}
-        finish(null,{detail:req.detail,schema:'exilelab/calculation/1',engine:ENGINE,calculatedAt:new Date().toISOString(),buildHash:createHash('sha256').update(req.xml).digest('hex'),requested:{group:req.group,overrides:req.overrides,...(req.passive?{passive:req.passive}:{}),...(req.selection?{selection:req.selection}:{}),...(req.market?{market:{slot:req.market.slot,count:(req.market.items||req.market.probes).length,mode:req.market.items?'compare':'weights'}}:{})},...data,limitations:['Configurações forçadas são hipóteses, não garantia de aplicação em combate.','Resultados de uma habilidade/grupo; eventos de mapa e padrões reais de chefes não são simulados.','Breakdown omite objetos internos/referências do motor; XML original e saídas numéricas são preservados.']});
+        finish(null,{detail:req.detail,schema:'exilelab/calculation/1',engine:ENGINE,calculatedAt:new Date().toISOString(),buildHash:createHash('sha256').update(req.xml).digest('hex'),requested:{group:req.group,overrides:req.overrides,...(req.passive?{passive:req.passive}:{}),...(req.scenario?{scenario:{equipment:(req.scenario.equipment||[]).map(x=>x.slot),gems:req.scenario.gems||[],passive:req.scenario.passive}}:{}),...(req.selection?{selection:req.selection}:{}),...(req.market?{market:{slot:req.market.slot,count:(req.market.items||req.market.probes).length,mode:req.market.items?'compare':'weights'}}:{})},...data,limitations:['Configurações forçadas são hipóteses, não garantia de aplicação em combate.','Resultados de uma habilidade/grupo; eventos de mapa e padrões reais de chefes não são simulados.','Breakdown omite objetos internos/referências do motor; XML original e saídas numéricas são preservados.']});
       }catch(e){finish(Error('O motor devolveu um relatório inválido.'));}
     });
     child.stdin.end(JSON.stringify(req));

@@ -32,3 +32,9 @@ for _, n in ipairs(catalogue2.attributes or {}) do
   end
 end
 print("ExileLab passive smoke test passed")
+-- Validate combined native application on a disposable character.
+local scenario=dofile(adapterPath:gsub("passives.lua$","scenario.lua"))
+local beforeES=build.calcsTab.mainOutput.EnergyShield
+local c=scenario.apply({equipment={{slot="Body Armour",item="Rarity: Rare\nTest Robe\nVile Robe\n--------\n+83 to maximum Energy Shield\n80% increased Energy Shield"}}},build,adapter)
+assert(c.after.EnergyShield>beforeES and #c.equipment==1,"Native combined equipment calculation failed")
+print("ExileLab combined scenario smoke test passed")

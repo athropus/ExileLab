@@ -22,3 +22,16 @@ assert.ok(h.score(current,{...current,TotalDPS:120},'damage',2)>h.score(current,
 assert.equal(h.manaNet(current),-50);
 assert.equal(h.rankCandidates({objective:'damage',budget:5,refunds:[]},[{id:1,cost:6,name:'Expensive',stats:['Attack damage'],type:'Notable'},{id:2,cost:1,name:'Critical',stats:['Critical chance'],type:'Normal'}])[0].id,2);
 console.log('Passives and compact diagnostic unit tests passed');
+// Combined request regression gate.
+const scenario={equipment:[{slot:'Body Armour',item:'Rarity: Rare\nTest Robe\nVile Robe'}],gems:[{group:1,index:1,level:15}],passive:{mode:'evaluate',budget:5,targets:[12,13]}};
+assert.equal(valid({...base,scenario}).scenario.passive.targets.length,2);
+assert.equal(valid({...base,scenario,selection:{active:1,statSet:2}}).selection.statSet,2);
+assert.throws(()=>valid({...base,scenario:{...scenario,equipment:[scenario.equipment[0],scenario.equipment[0]]}}));
+assert.throws(()=>valid({...base,scenario:{passive:{mode:'catalog',budget:5}}}));
+assert.throws(()=>valid({...base,scenario:{}}));
+assert.throws(()=>valid({...base,scenario:{gems:[{group:1,index:1,level:14.5}]}}));
+assert.throws(()=>valid({...base,overrides:{overridePowerCharges:3.5}}));
+assert.throws(()=>valid({...base,passive:{mode:'evaluate',budget:5,target:12,targets:[13]}}));
+assert.throws(()=>valid({...base,passive:{mode:'evaluate',budget:5,targets:[12,12]}}));
+assert.throws(()=>valid({...base,market:{slot:'Body Armour',items:['Rarity: Rare\nTest Robe\nVile Robe']},scenario}));
+console.log('Combined scenario validation tests passed');

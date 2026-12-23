@@ -143,11 +143,13 @@ function M.run(req, build)
     refunded[#refunded+1]=describe(node)
     spec:DeallocNode(node)
   end
-  if req.target then
-    local node=spec.nodes[req.target]
+  for _,target in ipairs(req.targets or (req.target and {req.target} or {})) do
+    local node=spec.nodes[target]
+    assert(node,"Unknown passive target")
+    if not node.alloc then
     local requestedRoute, path=route(spec,node,true)
     assert(requestedRoute,"No supported global allocation path to selected node")
-    assert(#requestedRoute<=req.budget+#refunded,"Route exceeds available points after refunds")
+    assert(#routePreview+#requestedRoute<=req.budget+#refunded,"Route exceeds available points after refunds")
     if req.routeAttribute then
       -- Native allocation uses its attributeIndex for each new attribute node.
       -- Indices are resolved separately after allocation to respect each node's options.
@@ -158,12 +160,14 @@ function M.run(req, build)
       if first and first>0 then spec.attributeIndex=first end
     end
     spec:AllocNode(node,path)
-    assert(spec.allocNodes[req.target],"PoB could not allocate the target")
+    assert(spec.allocNodes[target],"PoB could not allocate the target")
     if req.routeAttribute then
       for _, p in ipairs(requestedRoute) do if p.attribute then mustAttr(spec,spec.nodes[p.id],req.routeAttribute) end end
       spec:BuildAllDependsAndPaths()
     end
-    routePreview=requestedRoute
+    for _,p in ipairs(requestedRoute) do routePreview[#routePreview+1]=p end
+    spec:BuildAllDependsAndPaths()
+    end
   end
   for _,s in ipairs(req.swaps or {}) do
     local node=spec.nodes[s.id]
@@ -199,6 +203,7 @@ function M.run(req, build)
   result.added=added;result.removed=removed;result.swaps=swaps
   result.route={}
   for _,p in ipairs(routePreview) do result.route[#result.route+1]=describe(spec.nodes[p.id]) end
+  result.targets=req.targets
   result.target=req.target and describe(spec.nodes[req.target]) or nil
   result.allocations=ids(spec.allocNodes)
   return result

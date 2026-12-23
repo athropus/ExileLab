@@ -1,7 +1,13 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),handler=require('./handler.cjs');
+const root=path.join(__dirname,'..');
+const routes={'/':'index.html','/index.html':'index.html','/passives.js':'passives.js','/workspace.js':'workspace.js','/workspace.css':'workspace.css','/scenario.js':'scenario.js','/tree-data.json':'.vercel/output/static/tree-data.json','/pob-license.md':'.vercel/output/static/pob-license.md'};
 http.createServer((req,res)=>{
  if(req.url==='/api/calculate')return handler(req,res);
- if(req.method==='GET'&&req.url==='/passives.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');return fs.createReadStream(path.join(__dirname,'..','passives.js')).pipe(res)}
- if(req.method==='GET'&&(req.url==='/'||req.url==='/index.html')){res.setHeader('Content-Type','text/html; charset=utf-8');return fs.createReadStream(path.join(__dirname,'..','index.html')).pipe(res)}
+ const file=routes[req.url];
+ if(req.method==='GET'&&file&&fs.existsSync(path.join(root,file))){
+  const ext=path.extname(file);
+  res.setHeader('Content-Type',({'html':'text/html','js':'application/javascript','css':'text/css','json':'application/json','md':'text/plain'})[ext.slice(1)]+'; charset=utf-8');
+  return fs.createReadStream(path.join(root,file)).pipe(res);
+ }
  res.statusCode=404;res.end('Not found');
 }).listen(8765,'127.0.0.1',()=>console.log('ExileLab: http://127.0.0.1:8765'));
