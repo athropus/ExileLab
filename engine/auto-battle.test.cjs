@@ -12,7 +12,23 @@ assert.deepEqual(a,A.simulate(p,model(),pol));
 let b=model();b.resonance=false; a=A.simulate(p,b,pol);assert.equal(a.tactics.chargeGains,0);assert.equal(a.tactics.staffUses,0);assert.equal(a.tactics.flickerUses,0);
 b=model();b.initialPower=4;b.primary.output.Mana=0;b.primary.output.ManaUnreserved=0;b.flask=null;a=A.simulate(p,b,pol);assert.equal(a.spent,0);assert.ok(a.bySkill['Quarterstaff Strike'].damage>0);
 b=model();b.initialPower=4;b.staff=null;b.bell=null;a=A.simulate({...p,hp:100000},b,A.policyList[6]);assert.ok(a.tactics.flickerUses>0);assert.ok(a.log.filter(x=>x.label==='Flicker Strike').length>1);assert.ok(a.actions.some(x=>x.name==='Flicker Strike'));
-a=A.optimize(p,model());assert.equal(a.tactics.candidates.length,8);assert.equal(a.tactics.trainingSeeds.some(x=>a.tactics.validationSeeds.includes(x)),false);assert.deepEqual(a,A.optimize(p,model()));
+a=A.optimize(p,model());assert.equal(a.tactics.candidates.length,9);assert.equal(a.tactics.trainingSeeds.some(x=>a.tactics.validationSeeds.includes(x)),false);assert.deepEqual(a,A.optimize(p,model()));const forced=A.optimize(p,model(),A.policyList.at(-1).name);assert.equal(forced.tactics.policy,A.policyList.at(-1).name);assert.equal(forced.tactics.selection,'manual');assert.deepEqual(a.tactics.validationSeeds,forced.tactics.validationSeeds);
 b=model();b.primary.output.PhysicalTakenHit=10000;b.primary.output.PhysicalEnemyDamage=12000;a=A.simulate(p,b,pol);assert.equal(a.outcome,'defeat');assert.ok(a.deathHit);assert.equal(a.damageBreakdown.Physical.taken,10000);
+// Control cancels scheduled attacks only when enabled. Keep the same seed.
+b=model();b.primary.output.FreezeBuildupAvg=100;b.primary.output.PhysicalTakenHit=700;b.primary.output.PhysicalEnemyDamage=900;b.staff=null;b.bell=null;b.mark=null;b.flask=null;
+const baseline=A.simulate({...p,limit:8,freezeControl:false},b,A.policyList.at(-1));
+const control=A.simulate({...p,limit:8,freezeControl:true},b,A.policyList.at(-1));
+assert.ok(control.freezePrevented>0);assert.ok(control.hitCount<baseline.hitCount);assert.equal(baseline.freezePrevented,0);
+// Evasion is used only when requested, and is independent of the manual roll.
+b.primary.output.EvadeChance=100;
+const evade=A.simulate({...p,limit:8,freezeControl:false,nativeAttackEvade:true},b,A.policyList.at(-1));
+assert.equal(evade.hitCount,0);assert.ok(evade.evaded>0);assert.equal(baseline.evaded,0);
+// A life flask has finite charges; recovers life, never prevents a lethal
+// attack after it has already killed the player, and never restores ES.
+b=model();b.staff=null;b.bell=null;b.mark=null;b.primary.output.Life=b.primary.output.LifeUnreserved=1000;b.primary.output.EnergyShield=200;b.primary.output.PhysicalTakenHit=650;b.primary.output.PhysicalEnemyDamage=650;
+b.lifeFlask={name:'Life Flask',recovery:600,instant:1,duration:2,maxCharges:2,chargeCost:1,chargeRegen:0,lowLifeMultiplier:1};
+a=A.simulate({...p,limit:15},b,A.policyList.at(-1));
+assert.ok(a.tactics.lifeFlaskUses>0&&a.tactics.lifeFlaskUses<=2);assert.ok(a.tactics.lifeFlaskRecovered>0);assert.ok(a.timeline.every(x=>x.lifeFlaskCharges>=0));assert.equal(a.player.es,0);
+b.primary.output.PhysicalTakenHit=10000;a=A.simulate(p,b,A.policyList.at(-1));assert.equal(a.outcome,'defeat');assert.equal(a.tactics.lifeFlaskUses,0);
 const discovered=P.discover({skills:[{attributes:{enabled:'true'},gems:[{nameSpec:'Ice Strike',enabled:'true'}]},{attributes:{enabled:'true'},gems:[{nameSpec:'Tempest Bell',enabled:'true'}]}]},{gems:[{group:2,index:1,enabled:false}]});assert.ok(discovered.ice);assert.equal(discovered.bell,undefined);
 console.log('Auto Arena: geração condicionada, consumo, frasco finito, sino, fallback, burst temporal, morte e validação determinística OK');

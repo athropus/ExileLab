@@ -61,14 +61,16 @@ async function prepare({base,scenario,overrides,primaryGroup,primaryStat,calcula
  let cursor=0;await Promise.all(Array.from({length:2},async()=>{while(cursor<tasks.length)await tasks[cursor++]()}));
  const flask=meta.flasks?.[0];if(flask&&flask.recovery>0&&flask.chargeCost>0&&flask.maxCharges>=flask.chargeCost&&flask.duration>0)model.flask={...flask,instant:Math.max(0,Math.min(1,flask.instant||0)),lowManaMultiplier:Math.max(1,flask.lowManaMultiplier||1)};
  else notes.push('Sem frasco de mana utilizável identificado; nenhuma recuperação de frasco foi presumida.');
+ const lifeFlask=meta.lifeFlask;if(lifeFlask&&lifeFlask.recovery>0&&lifeFlask.chargeCost>0&&lifeFlask.maxCharges>=lifeFlask.chargeCost&&lifeFlask.duration>0)model.lifeFlask={...lifeFlask,instant:Math.max(0,Math.min(1,lifeFlask.instant||0)),lowLifeMultiplier:Math.max(1,lifeFlask.lowLifeMultiplier||1)};
+ else notes.push('Sem frasco de vida utilizável identificado; nenhuma recuperação de frasco de vida presumida.');
  const recognized=new Set([main.id,g.basic?.id,g.staff?.id,g.mark?.id,g.bell?.id,g.flicker?.id,g.frenzy?.id]);
  const ignored=g.all.filter(x=>!recognized.has(x.id)).map(x=>x.name);
  if(ignored.length)notes.push('Sem regra de ação autônoma: '+ignored.join(', ')+'. Buffs/efeitos já computados pelo PoB podem permanecer condicionais; não são acionados separadamente.');
- notes.push('Busca de oito políticas adaptativas, três sementes de seleção e três novas de validação. Não é prova de rotação ótima nem taxa de sucesso real.');
- notes.push('Dano por hit, custo e velocidade vêm do PoB. Buff do bastão separado do estado sem buff; contribuição parcial aproximada por interpolação, sem adicionar uma onda do bastão que possa duplicar o dano. Perfis de Frozen/Shock são fixos; contagem de procs é estimada e não interrompe os golpes do chefe.');
+ notes.push('Busca de nove políticas adaptativas, três sementes de seleção e três novas de validação. Não é prova de rotação ótima nem taxa de sucesso real.');
+ notes.push('Dano por hit, custo e velocidade vêm do PoB. Buff do bastão separado do estado sem buff; contribuição parcial aproximada por interpolação, sem adicionar uma onda do bastão que possa duplicar o dano. Perfis de dano Frozen/Shock continuam fixos. Freeze modelado por acúmulo, base de 4s e sem novo acúmulo durante o congelamento; se habilitado, cancela somente golpes programados, não projéteis ou fases.');
  notes.push('Sino: 4 combos, 10 pulsos, duração nativa e limite pelo suporte; assume sinos ao alcance dos golpes. Sniper’s Mark: três cargas de Frenzy por crítico contra único; Resonance converte quando alocada. Combat Frenzy aproxima recarga por nível, apenas Freeze modelado; Shock não gera carga de Electrocute.');
- notes.push('Frasco: recuperação base e modificadores nativos, quantidade finita de cargas, recuperação encerrada ao atingir mana cheia. Recoup de mana usa percentual nativo ao longo da duração calculada. Arcane Surge, efeitos de charm e outros bônus temporários não têm regra dinâmica; não são inventados.');
- notes.push('Golpes inimigos e esquiva são o cenário hipotético da Arena. Sem fases, IA do chefe, padrões reais, movimento, interrupções e afecções recebidas.');
+ notes.push('Frasco: recuperação base e modificadores nativos, quantidade finita de cargas, recuperação encerrada ao atingir o recurso cheio. Frasco de vida usado abaixo de 70%, apenas se o personagem sobreviver ao golpe; não recupera ES, nem presume conversões especiais. Recoup de mana usa percentual nativo ao longo da duração calculada. Arcane Surge, efeitos de charm e outros bônus temporários não têm regra dinâmica; não são inventados.');
+ notes.push('Golpes inimigos e esquiva manual são hipóteses. Esquiva nativa do PoB é opcional e pressupõe ataques evadíveis; é uma chance adicional independente da esquiva manual. Sem fases, IA do chefe, padrões reais, movimento, interrupções e afecções recebidas.');
  for(const r of Object.values(native))warnings.push(...(r.configWarnings||[]),...(r.scenario?.warnings||[]));
  return {model,native,warnings:[...new Set(warnings)],primary:'primary'};
 }

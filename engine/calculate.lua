@@ -228,6 +228,26 @@ local function report()
           duration=(fd.duration or 0)*durInc/math.max(0.01,rate),instant=(fd.instantPerc or 0)/100,
           maxCharges=fd.chargesMax,chargeCost=fd.chargesUsed,lowManaMultiplier=low,
           chargeRegen=tab.mainOutput.ManaFlaskChargeGen or 0}
+      elseif fd and item.base and item.base.subType=="Life" and not db:Flag(nil,"LifeFlaskDoesNotApply") then
+        local durInc=1+db:Sum("INC",nil,"FlaskDuration")/100
+        local rate=(1+db:Sum("INC",nil,"FlaskRecoveryRate")/100)*(1+db:Sum("INC",nil,"FlaskLifeRecoveryRate")/100)
+        local inc=(1+db:Sum("INC",nil,"FlaskLifeRecovery")/100)*db:More(nil,"FlaskLifeRecovery")
+        local effect=1+(db:Sum("INC",nil,"FlaskEffect")+(fd.effectInc or 0))/100
+        local low=1
+        for _,line in ipairs(item.explicitModLines or {}) do
+          if not line.disabled and line.line:lower():find("more recovery if used while on low life",1,true) then
+            local rolled=itemLib.applyRange(line.line,line.range or main.defaultItemAffixQuality or 1,line.valueScalar,line.corruptedRange)
+            local pct=tonumber(rolled:match("([%d%.]+)%%"))
+            if pct then low=1+pct/100 end
+          end
+        end
+        local instant=(fd.instantPerc or 0)/100
+        -- Native item base includes quality/local recovery. Duration modifiers
+        -- scale gradual recovery only; instant recovery has no duration.
+        local total=(fd.lifeBase or 0)*inc*effect*(instant+(1-instant)*durInc)
+        meta.lifeFlask={name=item.name,slot=slotName,recovery=total,
+          duration=(fd.duration or 0)*durInc/math.max(0.01,rate),instant=instant/math.max(0.01,instant+(1-instant)*durInc),
+          maxCharges=fd.chargesMax,chargeCost=fd.chargesUsed,lowLifeMultiplier=low,chargeRegen=tab.mainOutput.LifeFlaskChargeGen or 0}
       end
     end
     return meta
