@@ -41,3 +41,11 @@ dialog:has(.battle-shell){width:min(1050px,calc(100vw - 24px));max-width:1050px}
 .battle-advice{border-left:2px solid #bca36e;background:#24242a;padding:10px;margin-top:8px}.battle-events{max-height:260px;overflow:auto}.battle-report-buttons{display:flex;gap:8px;flex-wrap:wrap}.battle-launch{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 @media(max-width:720px){.battle-grid{grid-template-columns:1fr}.battle-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.battle-resource-grid{grid-template-columns:1fr}.battle-step{grid-template-columns:repeat(2,minmax(0,1fr))}.battle-gem{grid-template-columns:repeat(2,minmax(0,1fr))}.battle-item-list{grid-template-columns:repeat(2,minmax(0,1fr))}.battle-gear{grid-template-columns:1fr}.battle-panel,.battle-report{padding:11px}.battle-boss{padding:9px}.battle-boss-crest{min-width:40px;height:40px;font-size:26px}.battle-report-buttons{display:grid;grid-template-columns:1fr 1fr}.battle-report-buttons button:first-child{grid-column:1/-1}.battle-chart{height:180px}.battle-nodes{grid-template-columns:1fr}#battleTree{height:240px}}
 @media(min-width:721px){.battle-step{grid-template-columns:minmax(118px,1.5fr) minmax(108px,1.2fr) minmax(100px,1fr) repeat(5,minmax(55px,.7fr)) auto}.battle-step label{overflow-wrap:anywhere}}
+
+/* Tactical report — same Imperial palette, distinct from the manual arena. */
+.auto-intro{border-color:#9f8552!important;background:linear-gradient(130deg,rgba(191,158,89,.11),rgba(20,22,25,.9))}
+.auto-chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.7rem 0}
+.auto-chips span{font-size:.78rem;border:1px solid #71654b;border-radius:4px;padding:.35rem .55rem;color:#ded2b4;background:#25241f}
+.auto-report{border-color:#a68b55!important}.auto-report h3{color:#eddbb0}
+.auto-actions{max-height:240px;overflow:auto}.auto-actions small{display:block;line-height:1.4;max-width:33ch;color:#adaaa3}
+.battle-launch .row{flex-wrap:wrap}

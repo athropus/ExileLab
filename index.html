@@ -823,5 +823,5 @@ function shopResult(r,sort='score',limit=5){
 }
 function shopHistory(){let list=Array.isArray(state.marketHistory)?state.marketHistory:[];showModal('Comparações salvas','Mercado',(list.length?list.slice().reverse().map((x,i)=>action('shopSaved'+i,(shopRows(state[selected]).find(y=>y[0]===x.market.slot)?.[1]||x.market.slot)+' · '+x.build,x.at.slice(0,10)+' · '+x.market.candidates.length+' candidato(s)')).join(''):'<p>Nenhuma comparação registrada.</p>')+'<button id="shopHistoryBack" class="quiet wide">Voltar à comparação</button>');list.slice().reverse().forEach((x,i)=>{$('shopSaved'+i).onclick=()=>shopResult(x)});$('shopHistoryBack').onclick=()=>shopCompare()}
 
-</script><script src="/passives.js"></script><script src="/scenario.js"></script><script src="/workspace.js"></script><script src="/battle-model.js"></script><script src="/battle.js"></script>
+</script><script src="/passives.js"></script><script src="/scenario.js"></script><script src="/workspace.js"></script><script src="/battle-model.js"></script><script src="/auto-battle-model.js"></script><script src="/auto-battle.js"></script><script src="/battle.js"></script>
 </body></html>

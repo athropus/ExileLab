@@ -194,7 +194,47 @@ local function report()
       end
     end
   end
+  -- Optional read-only metadata for the tactical arena; failures never affect
+  -- the existing individual calculator or manual arena.
+  local function battleMetadata()
+    local db=env.player.modDB
+    local meta={resonance=not not build.spec.allocNodes[25520],flasks={},manaRecoupDuration=(db:Flag(nil,"4SecondManaRecoup") or db:Flag(nil,"4SecondRecoup")) and 4 or 8}
+    for _,slotName in ipairs({"Flask 1","Flask 2"}) do
+      local slot=build.itemsTab.slots[slotName]
+      local item=slot and build.itemsTab.items[slot.selItemId]
+      local fd=item and item.flaskData
+      if fd and item.base and item.base.subType=="Mana" then
+        local durInc=1+db:Sum("INC",nil,"FlaskDuration")/100
+        local rate=(1+db:Sum("INC",nil,"FlaskRecoveryRate")/100)*(1+db:Sum("INC",nil,"FlaskManaRecoveryRate")/100)
+        local inc=1+db:Sum("INC",nil,"FlaskManaRecovery")/100
+        local effect=1+(db:Sum("INC",nil,"FlaskEffect")+(fd.effectInc or 0))/100
+        local low=1
+        for _,m in ipairs(item.modList or {}) do
+          if m.type=="MORE" and (m.name=="FlaskRecovery" or m.name=="FlaskManaRecovery" or m.name=="FlaskLifeRecoveryLowLife") then
+            for _,tag in ipairs(m) do if tag.type=="Condition" and tag.var=="LowMana" then low=low*(1+m.value/100) end end
+          end
+        end
+        -- PoB v0.27 maps the mana-specific conditional flask affix to
+        -- FlaskLifeRecoveryLowLife. Resolve the actual rolled mana affix from
+        -- its item line instead of silently dropping this recovery bonus.
+        for _,line in ipairs(item.explicitModLines or {}) do
+          if not line.disabled and line.line:lower():find("more recovery if used while on low mana",1,true) then
+            local rolled=itemLib.applyRange(line.line,line.range or main.defaultItemAffixQuality or 1,line.valueScalar,line.corruptedRange)
+            local pct=tonumber(rolled:match("([%d%.]+)%%"))
+            if pct then low=1+pct/100 end
+          end
+        end
+        meta.flasks[#meta.flasks+1]={name=item.name,slot=slotName,recovery=(fd.manaBase or 0)*inc*effect*durInc,
+          duration=(fd.duration or 0)*durInc/math.max(0.01,rate),instant=(fd.instantPerc or 0)/100,
+          maxCharges=fd.chargesMax,chargeCost=fd.chargesUsed,lowManaMultiplier=low,
+          chargeRegen=tab.mainOutput.ManaFlaskChargeGen or 0}
+      end
+    end
+    return meta
+  end
+  local metaOK,battleMeta=pcall(battleMetadata)
   return {
+    battleMeta=metaOK and clean(battleMeta) or nil,
     scenario=scenarioResult and clean(scenarioResult),
     configWarnings=configWarnings,
     market=marketResult,
