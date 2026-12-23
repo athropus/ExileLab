@@ -1,0 +1,43 @@
+/* Imperial Arena — distinct original layout, high contrast, readable mobile. */
+dialog:has(.battle-shell){width:min(1050px,calc(100vw - 24px));max-width:1050px}
+.battle-shell{--gold:#c8a86e;--ivory:#eee8d9;--panel:#1b2026;--line:#42423e;display:flex;flex-direction:column;gap:16px;color:var(--ivory)}
+.battle-intro,.battle-report-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.battle-intro h2,.battle-report h2{font:600 clamp(23px,4vw,34px) Georgia,serif;color:#eee3cd;margin:4px 0}
+.battle-shell h3{font-family:Georgia,serif;color:#e2cfaa;font-size:19px;margin:0 0 7px}
+.battle-shell h4{margin:10px 0;color:#ded5c0}
+.battle-shell p{line-height:1.5;margin:6px 0 10px}
+.battle-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px}
+.battle-panel,.battle-report{border:1px solid #4e493a;background:linear-gradient(145deg,#20262c,#14191e);border-radius:6px;padding:15px;min-width:0}
+.battle-panel label{display:block;margin:7px 0}
+.battle-panel details{margin:9px 0;border:1px solid #4a4941;background:#181d22;padding:9px;border-radius:4px}
+.battle-panel summary,.battle-report summary{color:#d8c49e;cursor:pointer;font-weight:600}
+.battle-shell input,.battle-shell textarea,.battle-shell select{width:100%;min-width:0;color:#eee9db;background:#101419;border-color:#53524c}
+.battle-version{border-left:2px solid #b79a66;padding:7px 10px;margin:8px 0;display:flex;flex-direction:column}
+.battle-gear{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.battle-gear details{margin:0}
+.battle-gear pre{max-height:160px;overflow:auto;font-size:11px;white-space:pre-wrap}
+.battle-item-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}.battle-item-list span{background:#242930;border:1px solid #484847;padding:8px;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.battle-item-list small,.battle-metric small{color:#a8aeb3;display:block}
+.battle-step,.battle-gem{display:grid;grid-template-columns:minmax(120px,1.5fr) minmax(108px,1.2fr) repeat(4,minmax(60px,.7fr)) auto;gap:7px;align-items:end;background:#181c21;border:1px solid #41413d;padding:8px;margin:6px 0;border-radius:4px}
+.battle-step label,.battle-gem label{font-size:11px;margin:0}
+.battle-gem{grid-template-columns:minmax(100px,1.5fr) minmax(65px,.7fr) minmax(65px,.7fr) auto}
+.battle-step button,.battle-gem button{min-height:38px}
+.battle-tree-tools{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}.battle-tree-tools button{padding:5px 8px;min-height:32px;font-size:12px}
+#battleTree{width:100%;height:300px;background:radial-gradient(ellipse at center,#222932,#0e1319);display:block;border:1px solid #555048;touch-action:pan-y;cursor:crosshair}
+#battleTree.pan{touch-action:none;cursor:grab}
+.battle-nodes{max-height:175px;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0}.battle-nodes button{text-align:left;background:#20262c;border:1px solid #424242;display:flex;flex-direction:column;padding:6px 9px;min-height:42px;font-size:12px}.battle-nodes small{font-size:10px;line-height:1.3;color:#adb4b8}
+.battle-run{padding:6px 0}.battle-run p{min-height:1.1em;color:#b5a98f}
+.battle-report{padding:18px;display:flex;flex-direction:column;gap:15px;background:linear-gradient(150deg,#20242b,#14181d)}
+.battle-outcome{padding:7px 10px;border:1px solid #726347;color:#ddd0b7;font-size:12px;text-transform:uppercase;letter-spacing:.05em;border-radius:3px;white-space:nowrap}.battle-outcome.win{background:#233b31;border-color:#65816a;color:#c2e1c6}.battle-outcome.loss{background:#402b2d;color:#f1bcb4;border-color:#8f4c48}
+.battle-boss{background:linear-gradient(90deg,#242321,#181d24);border:1px solid #62533d;display:flex;gap:13px;align-items:center;padding:15px}
+.battle-boss-crest{font-size:38px;border:1px solid #9d8052;min-width:56px;height:56px;display:grid;place-items:center;color:#e6c78e;background:#21242a;transform:rotate(0deg)}
+.battle-boss-content{flex:1;min-width:0}
+.battle-bar-label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#ddd4c6;padding:4px 0;flex-wrap:wrap}.battle-bar-label b{font-variant-numeric:tabular-nums}
+.battle-bar{height:12px;border:1px solid #68594a;overflow:hidden;background:#382d30;border-radius:3px;margin:3px 0 7px}.battle-bar i{height:100%;display:block;min-width:0;transition:width .2s}.battle-bar.boss{height:20px;border-color:#836243}.battle-bar.boss i,.battle-bar.life i{background:linear-gradient(#ce7367,#8d3338)}.battle-bar.es{background:#202f3b;border-color:#50718d}.battle-bar.es i{background:linear-gradient(#b0daed,#5189ab)}.battle-bar.mana{background:#272940;border-color:#6b6090}.battle-bar.mana i{background:linear-gradient(#b9b0ed,#6568ab)}
+.battle-ailments{display:flex;gap:7px;flex-wrap:wrap}.battle-ailment{display:flex;gap:9px;padding:8px;background:#171d23;border:1px solid #444a52;border-radius:4px;opacity:.72;align-items:center}.battle-ailment.active{opacity:1;border-color:#738d9a}.battle-ailment>span{color:#9cd0df;font-size:23px}.battle-ailment small{display:block;font-size:11px;color:#a4acb0}
+.battle-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.battle-metric{border:1px solid #47443b;background:#191e23;border-radius:4px;padding:10px;overflow-wrap:anywhere}.battle-metric strong{display:block;font:600 clamp(20px,3.5vw,29px) Georgia,serif;color:#f2e4c7;font-variant-numeric:tabular-nums;margin:3px 0}
+.battle-resource-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.battle-resource-grid>div{background:#191e23;padding:9px;border:1px solid #3e4145}
+.battle-chart{width:100%;height:220px;display:block}.battle-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#cbd0cc;margin-top:6px}.battle-legend span:before{content:"";display:inline-block;width:10px;height:3px;margin-right:5px;background:var(--line);vertical-align:middle}
+.battle-death{border:1px solid #875751;background:linear-gradient(135deg,#322628,#1b2025);padding:14px;border-radius:6px}.battle-damage-row{display:grid;grid-template-columns:55px minmax(50px,1fr) minmax(58px,auto) minmax(62px,auto);gap:6px;align-items:center;margin:8px 0;font-size:12px}.battle-damage-track{height:8px;background:#33343a}.battle-damage-track i{height:8px;display:block}.battle-damage-row small{color:#c8c1b5;font-size:11px;text-align:right}
+.battle-advice{border-left:2px solid #bca36e;background:#24242a;padding:10px;margin-top:8px}.battle-events{max-height:260px;overflow:auto}.battle-report-buttons{display:flex;gap:8px;flex-wrap:wrap}.battle-launch{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+@media(max-width:720px){.battle-grid{grid-template-columns:1fr}.battle-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.battle-resource-grid{grid-template-columns:1fr}.battle-step{grid-template-columns:repeat(2,minmax(0,1fr))}.battle-gem{grid-template-columns:repeat(2,minmax(0,1fr))}.battle-item-list{grid-template-columns:repeat(2,minmax(0,1fr))}.battle-gear{grid-template-columns:1fr}.battle-panel,.battle-report{padding:11px}.battle-boss{padding:9px}.battle-boss-crest{min-width:40px;height:40px;font-size:26px}.battle-report-buttons{display:grid;grid-template-columns:1fr 1fr}.battle-report-buttons button:first-child{grid-column:1/-1}.battle-chart{height:180px}.battle-nodes{grid-template-columns:1fr}#battleTree{height:240px}}
+@media(min-width:721px){.battle-step{grid-template-columns:minmax(118px,1.5fr) minmax(108px,1.2fr) minmax(100px,1fr) repeat(5,minmax(55px,.7fr)) auto}.battle-step label{overflow-wrap:anywhere}}

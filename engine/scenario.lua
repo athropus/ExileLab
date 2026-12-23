@@ -17,6 +17,15 @@ end
 function M.apply(req,build,passives)
   local tab=build.calcsTab
   local result={baseline=scalar(tab.mainOutput),equipment={},gems={},warnings={}}
+  result.characterLevelBefore=build.characterLevel
+  if req.characterLevel then
+    build.characterLevel=req.characterLevel
+    build.characterLevelAutoMode=false
+    build.controls.characterLevel:SetText(build.characterLevel)
+    build.controls.levelScalingButton.label="Manual"
+    wipeGlobalCache();build.configTab:BuildModList();tab:BuildOutput()
+  end
+  result.characterLevelAfter=build.characterLevel
   local itemTab=build.itemsTab
   if req.passive then result.passive=passives.run(req.passive,build) end
   local slots={}

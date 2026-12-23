@@ -155,3 +155,36 @@ O teste de implantação executa a validação Node e uma prova real de
 alocação/equipamento no runtime PoB. A execução local utiliza
 `EXILE_ENGINE_ROOT` apontando ao runtime criado pelo build; o servidor local
 serve os scripts e os dados da árvore.
+
+## Arena de combate · Imperial Edition
+Abra **Combate & Lab → Simular batalha completa**. Selecione a build atual,
+pretendida ou experimental. Se não existir snapshot de uma versão, a Arena
+usa explicitamente uma cópia da atual. Equipamentos colados, nível 1–100,
+gemas e as alterações na árvore são enviados em um cenário isolado de PoB2.
+O orçamento experimental aceita até 100 pontos **adicionais**, independentemente
+do nível; o relatório mostra pontos usados, adicionados e reembolsados.
+A árvore mantém as restrições estruturais nativas, e o reembolso de ramos
+é permitido apenas se todos os nós dependentes forem regulares e seguros.
+Ascendência, conjuntos de arma especiais e sockets com joias não são editados.
+
+A Arena usa o HP/ES, armadura e resistências base de Lumerius, Oriana e The
+Beast, conforme as tabelas das respectivas áreas do PoE2DB (links no painel).
+Os níveis seguem a convenção do monstro chefe +2 ao nível da área, editável.
+Para mapas e outros chefes, o HP inicialmente exibido é uma hipótese,
+não uma estatística de um encontro verificado. Multiplicador de vida, perfil
+de dano bruto por elemento, intervalo de ataques, uptime, esquiva e duração
+da luta são parâmetros explícitos. O PoB calcula mitigação do perfil informado;
+a camada temporal não tenta reproduzir IA de chefes, fases, DOTs externos,
+charmes/flasks, bloqueio reativo ou geração automática de cargas.
+Ailments estimados não mudam o DPS nativo ou a agenda dos inimigos; as condições
+escolhidas no cálculo permanecem fixas. “Maior golpe” significa golpe médio
+modelado, não máximo possível de RNG. A rotação usa grupos/variantes nativos,
+custos de mana, cargas manualmente ajustáveis e dano de burst. O sino opcional
+usa um pulso por ataque principal dentro de uma janela e limite escolhidos.
+Se a luta acabar pelo limite de tempo, o resultado é inconclusivo, não derrota.
+
+O relatório na tela e a exportação JSON derivam dos mesmos dados: resultado,
+vida do chefe, recursos, dano por tipo, eventos, entradas e saídas nativas,
+XML, versão do motor, mudanças, seed e ressalvas. O histórico fica no IndexedDB;
+rascunhos de edição ficam no localStorage. Não há dados privados no Git.
+`node engine/battle.test.cjs` testa o modelo e limites da API.

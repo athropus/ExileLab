@@ -139,9 +139,21 @@ function M.run(req, build)
   local refunded, swaps, routePreview={}, {}, {}
   for _,id in ipairs(req.refunds or {}) do
     local node=spec.nodes[id]
-    assert(isLeaf(node),"Refund would affect other nodes or is not supported: "..id)
-    refunded[#refunded+1]=describe(node)
-    spec:DeallocNode(node)
+    if req.experimental then
+      assert(node and original[id],"Refund target is not originally allocated: "..id)
+      if node.alloc then
+        assert(regular(node) and (node.allocMode or 0)==0,"Unsupported experimental refund: "..id)
+        for _,dep in ipairs(node.depends or {}) do
+          assert(regular(dep) and (dep.allocMode or 0)==0 and not dep.containJewelSocket,"Refund disconnects a protected node: "..dep.id)
+          refunded[#refunded+1]=describe(dep)
+        end
+        spec:DeallocNode(node)
+      end
+    else
+      assert(isLeaf(node),"Refund would affect other nodes or is not supported: "..id)
+      refunded[#refunded+1]=describe(node)
+      spec:DeallocNode(node)
+    end
   end
   for _,target in ipairs(req.targets or (req.target and {req.target} or {})) do
     local node=spec.nodes[target]
@@ -171,7 +183,7 @@ function M.run(req, build)
   end
   for _,s in ipairs(req.swaps or {}) do
     local node=spec.nodes[s.id]
-    assert(original[s.id],"Only previously allocated attribute nodes may be changed")
+    assert(req.experimental or original[s.id],"Only previously allocated attribute nodes may be changed")
     local old=describe(node)
     mustAttr(spec,node,s.attribute)
     spec:BuildAllDependsAndPaths()
@@ -206,6 +218,7 @@ function M.run(req, build)
   result.targets=req.targets
   result.target=req.target and describe(spec.nodes[req.target]) or nil
   result.allocations=ids(spec.allocNodes)
+  result.experimental=req.experimental or false
   return result
 end
 return M
