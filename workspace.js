@@ -117,7 +117,7 @@
   const before=idsOf(state.actual),after=idsOf(state.goal);
   const compareOK=(b===state.actual||b===state.goal)&&compatible&&planCompatible(state.actual)&&planCompatible(state.goal)&&before.size&&after.size;
   const removed=[...before].filter(id=>!after.has(id)),added=[...after].filter(id=>!before.has(id));
-  const meta=compareOK&&new DOMParser().parseFromString(state.goal.originalXML||'','application/xml').querySelector('LabRespec');
+  const meta=compareOK ? new DOMParser().parseFromString(state.goal.originalXML||'','application/xml').querySelector('LabRespec') : null;
   function order(ids,key){
    const list=(meta?.getAttribute(key)||'').split(',').map(Number);
    if(list.length!==ids.length||new Set(list).size!==ids.length||!list.every(id=>ids.includes(id)))return false;
