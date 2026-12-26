@@ -113,21 +113,89 @@
   const byId=new Map(all.map(n=>[n.id,n])),ctx=canvas.getContext('2d');
   let width=1,height=1,zoom=1,x=0,y=0,chosen=null,drag=null,showCI=false,initialized=false;
   const detail=$('wNodeDetail'),routeStatus=$('wRouteStatus');
+  // Compare only compatible snapshots. Never change the imported allocation.
+  const before=idsOf(state.actual),after=idsOf(state.goal);
+  const compareOK=(b===state.actual||b===state.goal)&&compatible&&planCompatible(state.actual)&&planCompatible(state.goal)&&before.size&&after.size;
+  const removed=[...before].filter(id=>!after.has(id)),added=[...after].filter(id=>!before.has(id));
+  const meta=compareOK&&new DOMParser().parseFromString(state.goal.originalXML||'','application/xml').querySelector('LabRespec');
+  function order(ids,key){
+   const list=(meta?.getAttribute(key)||'').split(',').map(Number);
+   if(list.length!==ids.length||new Set(list).size!==ids.length||!list.every(id=>ids.includes(id)))return false;
+   ids.splice(0,ids.length,...list);return true;
+  }
+  const ordered=order(removed,'remove')&&order(added,'add');
+  const changes=new Map();
+  if(compareOK)for(const [ids,sign,tint] of [[removed,'−','#ff9086'],[added,'+','#64e8c1']]){
+   ids.forEach((id,i)=>changes.set(id,{label:sign+(i+1),tint}));
+  }
+  let comparing=changes.size>0;
+  const focusChanges=()=>fit(all.filter(n=>changes.has(n.id)));
+  function comparePanel(){
+   if(!changes.size)return;
+   const old=document.querySelector('.i-route'),legend=$('wTree').querySelector('.w-legend');
+   const panel=document.createElement('section');panel.className='panel i-route';
+   const toggler=document.createElement('button');toggler.className='w-compact';
+   $('wRouteFocus').after(toggler);old.before(panel);
+   const key=document.createElement('div');key.className='w-legend';
+   key.innerHTML='<span style="color:#ff9086">− Retirar</span><span style="color:#64e8c1">+ Alocar</span><span style="color:#C7A45C">Manter</span>';
+   legend.after(key);
+   panel.innerHTML='<h2>Atual → Objetivo</h2><p>'+removed.length+' para retirar · '+added.length+' para alocar</p><small>'+(ordered?'Siga as linhas de cima para baixo. Retire primeiro, depois aloque.':'Selecione um ponto para ver a posição. Verifique os caminhos antes de trocar.')+'</small>';
+   const currentXml=new DOMParser().parseFromString(state.actual.originalXML||'','application/xml');
+   const xml=new DOMParser().parseFromString(state.goal.originalXML||'','application/xml');
+   const attrs=xml.querySelector('AttributeOverride'),prior=currentXml.querySelector('AttributeOverride');
+   function title(id){
+    for(const [k,name] of [['dex','Destreza'],['int','Inteligência'],['str','Força']]){
+     if(((after.has(id)?attrs:prior)?.getAttribute(k+'Nodes')||'').split(',').includes(String(id)))return (after.has(id)?'+5 ':'−5 ')+name;
+    }
+    return byId.get(id)?.name||nodeName(id)||'Passiva';
+   }
+   for(let i=0;i<Math.max(removed.length,added.length);i++){
+    const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0';
+    for(const id of [removed[i],added[i]]){
+     if(id==null){row.append(document.createElement('span'));continue}
+     const btn=document.createElement('button'),c=changes.get(id);
+     btn.style.cssText='white-space:normal;overflow-wrap:anywhere;text-align:left;height:auto;padding:8px;color:'+c.tint;
+     btn.innerHTML='<b>'+c.label+'</b> · '+esc(title(id))+'<br><small>#'+id+'</small>';
+     btn.onclick=()=>{const n=byId.get(id);if(!n){detail.textContent='Passiva #'+id+' fora do catálogo';return}
+      fit(all.filter(v=>v.id===id||n.links.includes(v.id)));display(id);
+      panel.querySelectorAll('button').forEach(x=>x.style.outline='');btn.style.outline='1px solid '+c.tint;
+      if(innerWidth<900)canvas.scrollIntoView({block:'center'})};
+     row.append(btn);
+    }
+    panel.append(row);
+   }
+   function mode(on){
+    comparing=on;old.style.display=legend.style.display=on?'none':'';
+    panel.style.display=key.style.display=on?'':'none';
+    toggler.textContent=on?'Rotas antigas':'Comparar com Objetivo';
+    $('wRouteFocus').textContent=on?'Ver trocas':'Ver rota';
+    chosen=null;detail.textContent=on?'Selecione uma troca para localizar o ponto.':'Selecione uma passiva.';
+    if(on)focusChanges();else focusCurrent();
+   }
+   toggler.onclick=()=>mode(!comparing);mode(true);
+  }
   const worldToScreen=n=>[n.x*zoom+x,n.y*zoom+y];
   const bounds=nodes=>{if(!nodes.length)return null;return {minX:Math.min(...nodes.map(n=>n.x)),minY:Math.min(...nodes.map(n=>n.y)),maxX:Math.max(...nodes.map(n=>n.x)),maxY:Math.max(...nodes.map(n=>n.y))}};
   const fit=nodes=>{const bb=bounds(nodes)||bounds(all);if(!bb)return;zoom=Math.min((width-48)/Math.max(bb.maxX-bb.minX,500),(height-48)/Math.max(bb.maxY-bb.minY,500));zoom=Math.max(.002,Math.min(zoom,3));x=width/2-(bb.minX+bb.maxX)/2*zoom;y=height/2-(bb.minY+bb.maxY)/2*zoom;draw()};
   const focusRoute=()=>fit(compatible?all.filter(n=>plan().includes(n.id)||plan().some(id=>data.byId.get(id)?.links.includes(n.id))):all);
-  const focusCurrent=()=>fit(compatible?all.filter(n=>allocated.has(n.id)||plan().includes(n.id)):all);
+  const focusCurrent=()=>fit(comparing?all.filter(n=>before.has(n.id)||after.has(n.id)):compatible?all.filter(n=>allocated.has(n.id)||plan().includes(n.id)):all);
   function draw(){
    if(!ctx)return;ctx.clearRect(0,0,width,height);
-   const route=new Set(compatible?plan():[]),future=new Set(compatible&&showCI?CI:[]);
-   const status=id=>allocated.has(id)?'allocated':route.has(id)?'route':future.has(id)?'future':'normal';
+   const route=new Set(compatible&&!comparing?plan():[]),future=new Set(compatible&&!comparing&&showCI?CI:[]);
+   const status=id=>comparing&&changes.has(id)?'change':allocated.has(id)?'allocated':route.has(id)?'route':future.has(id)?'future':'normal';
    const pos=new Map(all.map(n=>[n.id,worldToScreen(n)]));
    for(const n of all){const [a,b]=pos.get(n.id);for(const id of n.links){if(id<=n.id||!byId.has(id))continue;const [c,d]=pos.get(id);if(Math.max(a,c)<-15||Math.min(a,c)>width+15||Math.max(b,d)<-15||Math.min(b,d)>height+15)continue;const n1=status(n.id),n2=status(id);ctx.strokeStyle=n1==='allocated'&&n2==='allocated'?color.allocated:(n1==='route'&&['route','allocated'].includes(n2)||n2==='route'&&['route','allocated'].includes(n1))?color.route:n1==='future'&&['future','allocated'].includes(n2)||n2==='future'&&['future','allocated'].includes(n1)?color.future:color.edge;ctx.lineWidth=ctx.strokeStyle===color.edge?.65:1.7;ctx.setLineDash(Math.hypot(n.x-byId.get(id).x,n.y-byId.get(id).y)>1200?[4,5]:[]);ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke()}}
    ctx.setLineDash([]);
-   for(const n of all){const [a,b]=pos.get(n.id);if(a<-20||a>width+20||b<-20||b>height+20)continue;const type=status(n.id),big=['Notable','Keystone','Socket','ClassStart','AscendClassStart'].includes(n.kind);const r=Math.max(big?3.2:2,Math.min(big?9:6,zoom*(big?38:23)));ctx.beginPath();ctx.arc(a,b,r,0,Math.PI*2);ctx.fillStyle=color[type];ctx.globalAlpha=type==='normal'?.62:1;if(type==='normal'){ctx.strokeStyle=color.normal;ctx.lineWidth=.8;ctx.stroke()}else ctx.fill();ctx.globalAlpha=1;if(chosen===n.id||route.has(n.id)){ctx.strokeStyle=chosen===n.id?'#fff':color.route;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(a,b,r+3,0,Math.PI*2);ctx.stroke()}if(chosen===n.id||route.has(n.id)&&(zoom>.2||n.id===116||n.id===29408)){ctx.fillStyle=route.has(n.id)?'#b4d3e6':'#e9e3d7';ctx.font='11px sans-serif';ctx.fillText(n.name,a+r+5,b-4)}}
+   for(const n of all){const [a,b]=pos.get(n.id);if(a<-20||a>width+20||b<-20||b>height+20)continue;const type=status(n.id),big=['Notable','Keystone','Socket','ClassStart','AscendClassStart'].includes(n.kind);const r=Math.max(big?3.2:2,Math.min(big?9:6,zoom*(big?38:23)));ctx.beginPath();ctx.arc(a,b,r,0,Math.PI*2);ctx.fillStyle=type==='change'?changes.get(n.id).tint:color[type];ctx.globalAlpha=type==='normal'?.62:1;if(type==='normal'){ctx.strokeStyle=color.normal;ctx.lineWidth=.8;ctx.stroke()}else ctx.fill();ctx.globalAlpha=1;if(chosen===n.id||route.has(n.id)){ctx.strokeStyle=chosen===n.id?'#fff':color.route;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(a,b,r+3,0,Math.PI*2);ctx.stroke()}if(chosen===n.id||route.has(n.id)&&(zoom>.2||n.id===116||n.id===29408)){ctx.fillStyle=route.has(n.id)?'#b4d3e6':'#e9e3d7';ctx.font='11px sans-serif';ctx.fillText(n.name,a+r+5,b-4)}}
+   if(comparing)for(const [id,c] of changes){
+    if(!pos.has(id))continue;
+    const [a,b]=pos.get(id),r=chosen===id?14:10;
+    ctx.beginPath();ctx.arc(a,b,r,0,2*Math.PI);ctx.fillStyle=c.tint;ctx.fill();
+    ctx.strokeStyle=chosen===id?'white':'#101216';ctx.lineWidth=2;ctx.stroke();
+    ctx.save();ctx.fillStyle='#111';ctx.textAlign='center';ctx.font='bold 11px sans-serif';ctx.fillText(c.label,a,b+4);ctx.restore();
+   }
   }
-  function display(id){const n=data.byId.get(id);if(!n)return;chosen=id;detail.innerHTML='<b>'+esc(n.name)+'</b> <small> #'+id+' · '+esc(n.kind)+(allocated.has(id)?' · Alocado':compatible&&plan().includes(id)?' · Rota recomendada':'')+'</small>'+(n.stats.length?n.stats.map(s=>'<p>'+esc(s)+'</p>').join(''):'<p class="muted">Sem descrição de modificador.</p>');draw()}
+  function display(id){const n=data.byId.get(id);if(!n)return;chosen=id;detail.innerHTML=(comparing&&changes.has(id)?changes.get(id).label+' · ':'')+'<b>'+esc(n.name)+'</b> <small> #'+id+' · '+esc(n.kind)+(allocated.has(id)?' · Alocado':compatible&&plan().includes(id)?' · Rota recomendada':'')+'</small>'+(n.stats.length?n.stats.map(s=>'<p>'+esc(s)+'</p>').join(''):'<p class="muted">Sem descrição de modificador.</p>');draw()}
   function refreshRoute(){
    const route=plan();const steps=compatible?validateRoute(data,allocated,route):[];
    $('wRouteNodes').innerHTML=route.map((id,i)=>{const step=steps[i];return '<button data-wnode="'+id+'" class="'+(step?.done?'done':'')+'">'+(step?.done?'✓ ':(routeChoice==='endgame'?'Nv. '+(68+i):i+1)+' · ')+esc(routeChoice==='endgame'&&CI.slice(0,4).includes(id)?'+5 Inteligência':nodeName(id))+'<small>'+esc((data.byId.get(id)?.stats||[]).join(' · '))+(id===56349?' · Só com 4.000+ ES, recarga confiável e 75% nas três resistências elementais. Caso contrário, guarde o ponto.':id===3215?' · Confira o consumo de mana antes de alocar.':'')+(step&&!step.connected?' · sem conexão':'')+'</small></button>'}).join('');
@@ -143,7 +211,7 @@
   function pick(e){const rect=canvas.getBoundingClientRect(),px=e.clientX-rect.left,py=e.clientY-rect.top;let best=null,dist=14;for(const n of all){const [a,b]=worldToScreen(n),d=Math.hypot(px-a,py-b);if(d<dist){dist=d;best=n}}if(best)display(best.id)}
   canvas.onpointerup=e=>{if(drag){if(!drag.moved)pick(e);drag=null}else if(e.pointerType==='touch')pick(e)};canvas.onpointercancel=()=>{drag=null};
   canvas.addEventListener('wheel',e=>{e.preventDefault();const rect=canvas.getBoundingClientRect();zoomBy(e.deltaY<0?1.22:1/1.22,e.clientX-rect.left,e.clientY-rect.top)},{passive:false});
-  $('wFull').onclick=()=>fit(all);$('wFocus').onclick=focusCurrent;$('wRouteFocus').onclick=focusRoute;$('wZoomIn').onclick=()=>zoomBy(1.4);$('wZoomOut').onclick=()=>zoomBy(1/1.4);
+  $('wFull').onclick=()=>fit(all);$('wFocus').onclick=focusCurrent;$('wRouteFocus').onclick=()=>comparing?focusChanges():focusRoute;$('wZoomIn').onclick=()=>zoomBy(1.4);$('wZoomOut').onclick=()=>zoomBy(1/1.4);
   $('wPan').onclick=()=>{const toggle=canvas.classList.toggle('pan');$('wPan').setAttribute('aria-pressed',String(toggle));$('wPan').textContent=toggle?'Liberar rolagem':'Mover no toque'};
   $('wExpand').onclick=()=>{const wide=$('wTree').classList.toggle('i-expanded');$('wExpand').setAttribute('aria-label',wide?'Reduzir árvore':'Expandir árvore');document.body.classList.toggle('i-tree-open',wide)};
   const escape=e=>{if(e.key==='Escape'&&$('wTree')?.classList.contains('i-expanded'))$('wExpand').click()};document.addEventListener('keydown',escape);
@@ -151,7 +219,7 @@
   function search(){const q=$('wSearch').value.trim().toLowerCase();if(!q)return;const n=all.find(n=>String(n.id)===q.replace(/^#/,'')||n.name.toLowerCase()===q)||all.find(n=>n.name.toLowerCase().includes(q));if(!n){detail.textContent='Nenhum nó encontrado.';return}fit(all.filter(v=>v.id===n.id||n.links.includes(v.id)));display(n.id)}
   $('wSearchGo').onclick=search;$('wSearch').onkeydown=e=>{if(e.key==='Enter')search()};
   document.querySelectorAll('[data-wroute]').forEach(el=>el.onclick=()=>{routeChoice=el.dataset.wroute;routeResult=null;routeNotice='';updateRouteResult();document.querySelectorAll('[data-wroute]').forEach(btn=>btn.classList.toggle('chosen',btn.dataset.wroute===routeChoice));refreshRoute();focusRoute()});
-  resize();refreshRoute();detail.textContent='Clique em uma passiva para consultar seus modificadores. Use a roda do mouse para aproximar ou afastar.';
+  resize();refreshRoute();comparePanel();if(!comparing)detail.textContent='Clique em uma passiva para consultar seus modificadores. Use a roda do mouse para aproximar ou afastar.';
   return {destroy:()=>{observer.disconnect();document.removeEventListener('keydown',escape);document.body.classList.remove('i-tree-open')}};
  }
  function targetsHtml(b){
