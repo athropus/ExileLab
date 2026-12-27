@@ -3,7 +3,7 @@
    parseXML, showModal, modal, state, selected, hashXML, CALC_COMMIT, SHOP_AFFIX_MAP, $, esc */
 (()=>{
   'use strict';
-  const M=ExileMarket;
+  const M=ExileMarket,app=window.ExileAndroid;
   const categoryMap={'Body Armour':'armour.chest','One Hand Mace':'weapon.onemace','Two Hand Mace':'weapon.twomace',
     'One Hand Sword':'weapon.onesword','Two Hand Sword':'weapon.twosword','One Hand Axe':'weapon.oneaxe',
     'Two Hand Axe':'weapon.twoaxe',Charm:'flask',Jewel:'jewel'};
@@ -32,6 +32,9 @@
     return '<span class="'+(d===0?'mk-same':(inverse?d<0:d>0)?'mk-up':'mk-down')+'">'+(d>0?'+':'')+fmt(d)+suffix+'</span>';
   };
   function official(url,label){
+    const intent=app?.intent(url);
+    if(intent)return '<div class="mk-tab-links"><a data-mk-tab rel="noreferrer noopener" href="'+esc(intent)+'">'+esc(label)+' ↗</a>'+
+      '<a data-mk-tab target="_blank" rel="noreferrer noopener" href="'+esc(url)+'">Abrir direto no navegador</a></div>';
     return '<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+' ↗</a>';
   }
   async function request(url,signal,body){
@@ -111,9 +114,10 @@
     return new DOMParser().parseFromString(b.originalXML,'application/xml').querySelector('PathOfBuilding2 > Import')?.getAttribute('lastLeague')||'';
   }
   let cache;
-  async function open(slot){
+  async function open(slot,resume=false){
     const original=state[selected];
     if(!shopEligible(original))return shopModal(slot);
+    $('mkAppTip')?.remove();
     const rootId='mkApp';
     showModal('Mercado','ExileLab  /  Equipamentos','<div id="mkApp"><p role="status">Lendo a configuração do PoB2…</p></div>');
     const root=$(rootId),life=new AbortController();
@@ -136,6 +140,10 @@
         '<div class="mk-grid"><label>Equipamento<select id="mkSlot">'+opts(slots,first)+'</select></label>'+
         '<label>Fonte<select id="mkMode">'+opts([...(source.active?[['feed','Anúncios autorizados']]:[]),['unique','Únicos · preços de referência'],['guided','Raros · busca guiada no Trade'],['saved','Itens das builds salvas'],['file','Lote de ofertas em JSON']],source.active?'feed':'unique')+'</select></label></div>'+
         '<section class="mk-equipped"><small>Equipado</small><b id="mkCurrent"></b><small id="mkBase"></small></section>'+
+        (app?.enabled?'<div class="mk-phone"><small>Feche a aba do Trade para voltar. Para guardar a busca, use Compartilhar → ExileLab no navegador.</small>'+
+          (app.shared?'<div id="mkReceived"><strong>Pesquisa recebida · '+esc(app.shared.league)+'</strong>'+
+          '<small>O endereço abre a pesquisa original com os filtros dela. Nenhuma oferta foi importada.</small>'+
+          official(app.shared.url,'Reabrir pesquisa recebida')+'</div>':'')+'</div>':'')+
         '<div class="mk-grid"><label id="mkCategoryLabel">Tipo de arma<select id="mkCategory"></select></label>'+
         '<label id="mkLeagueLabel">Liga<input id="mkLeague" maxlength="80" value="'+esc(lg)+'" placeholder="Liga do personagem"></label>'+
         '<label>Habilidade<select id="mkGroup">'+opts(info.live.map(x=>[x.id,x.name]),info.pick.id)+'</select></label>'+
@@ -212,9 +220,16 @@
       $('mkForm').oninput=e=>controls(e.target.id==='mkSlot',e.target.id==='mkGroup');
       $('mkAdvanced').onclick=()=>{const q=selection();life.abort();shopModal(q.slot)};
       $('mkStop').onclick=()=>ctl?.abort();
+      if(app?.enabled&&!source.active)$('mkMode').value='guided';
       controls(true,true);
       const buildHash=await hashXML(b.originalXML);
       if(!current())return;
+      if(app?.enabled){
+        if(resume&&app.restore(buildHash,$,controls))$('mkStatus').textContent='Filtros recuperados. Pesquise para atualizar os resultados.';
+        root.addEventListener('click',e=>{
+          if(e.target.closest('[data-mk-tab]'))app.remember(buildHash,$);
+        },true);
+      }
       $('mkForm').onsubmit=async e=>{
         e.preventDefault();
         if(!current()||$('mkSearch').disabled)return;
@@ -392,4 +407,15 @@
     }
   }
   window.openExileMarket=open;
+  if(app?.enabled)window.addEventListener('DOMContentLoaded',()=>{
+    if(shopEligible(state[selected])&&!modal.open)open('Weapon 1',true);
+    else if(!shopEligible(state[selected])){
+      const tip=document.createElement('p');
+      tip.id='mkAppTip';
+      tip.className='mk-phone';
+      tip.textContent=(app.shared?'Pesquisa recebida de '+app.shared.league+'. ':'')+
+        'Importe a build do PoB2 e toque em Pesquisar no mercado para começar.';
+      document.querySelector('main').prepend(tip);
+    }
+  },{once:true});
 })();

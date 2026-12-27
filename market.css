@@ -51,6 +51,11 @@ dialog:has(#mkApp) h2 {font:normal 30px/1.2 Georgia,serif;letter-spacing:.02em;c
 #mkApp tr>:first-child {width:38%;text-align:left}
 #mkApp pre {background:#101215;white-space:pre-wrap;word-break:break-word;font:12px/1.5 monospace;padding:10px;border-radius:6px;max-height:270px;overflow:auto}
 #mkApp .mk-foot {border-top:1px solid #39342f;margin-top:15px;padding-top:10px}
+.mk-phone {border:1px solid #58492f;border-radius:8px;padding:10px 12px;background:#201d18;color:#ecd5af;font:14px/1.5 system-ui;overflow-wrap:anywhere}
+#mkApp #mkReceived {border-top:1px solid #58492f;margin-top:8px;padding-top:8px}
+#mkApp .mk-tab-links {display:grid;gap:2px}
+#mkApp .mk-tab-links a {min-height:44px;align-content:center}
+#mkApp .mk-tab-links a+a {font-size:13px;color:#c6c0b4}
 @media(max-width:570px) {
   dialog:has(#mkApp) {width:calc(100% - 12px);padding:15px;max-height:96dvh}
   #mkApp .mk-grid {grid-template-columns:minmax(0,1fr);gap:9px}

@@ -15,7 +15,8 @@ async function test(){
   try{
     await new Promise((ok,bad)=>{child.stdout.once('data',ok);child.once('error',bad);child.once('exit',()=>bad(Error('Test server exited')))});
     browser=await chromium.launch({args:binary.args,executablePath:await binary.executablePath(),headless:true});
-    p=await browser.newPage({viewport:{width:360,height:800},hasTouch:true,isMobile:true});
+    p=await browser.newPage({viewport:{width:360,height:800},hasTouch:true,isMobile:true,
+      userAgent:'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'});
     p.setDefaultTimeout(15000);
     const errors=[];
     p.on('pageerror',e=>{errors.push(e.message);console.log('Browser error',e.message)});
@@ -100,6 +101,34 @@ async function test(){
     assert.match(await p.innerText('#mkStatus'),/inválido/);
     await p.click('#mkAdvanced');
     assert.ok(await p.locator('#shopSlot').isVisible());
+    const appUrl=server+'/?lab_app=android';
+    await p.setViewportSize({width:320,height:710});
+    await p.goto(appUrl+'#el-search='+Buffer.from(guided).toString('base64url'));
+    await p.waitForSelector('#mkReceived');
+    assert.equal(p.url(),appUrl);
+    assert.equal(await p.inputValue('#mkMode'),'guided');
+    const routes=p.locator('#mkReceived a');
+    const deep=await routes.first().getAttribute('href');
+    assert.ok(deep.startsWith('intent://trade/open/'+Buffer.from(guided).toString('base64url')+'#Intent;scheme=exilelab;package=app.exilelab.market;'));
+    assert.ok(deep.endsWith('S.browser_fallback_url='+encodeURIComponent(guided)+';end'));
+    assert.equal(await routes.last().getAttribute('href'),guided);
+    assert.equal(await p.locator('iframe').count(),0);
+    assert.ok(await p.locator('#mkApp').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await p.selectOption('#mkSlot','Ring 1');
+    await p.selectOption('#mkGoal','mana');
+    await p.selectOption('#mkSet','3');
+    await p.fill('#mkCap','3,75');
+    // Exercise the real save listener, without delegating navigation to an external browser.
+    await routes.first().evaluate(el=>el.addEventListener('click',e=>e.preventDefault(),{once:true}));
+    await routes.first().click();
+    await p.reload();
+    await p.waitForSelector('#mkStatus:not(:empty)');
+    assert.equal(await p.locator('#mkReceived').count(),0);
+    assert.equal(await p.inputValue('#mkSlot'),'Ring 1');
+    assert.equal(await p.inputValue('#mkCap'),'3,75');
+    assert.equal(await p.inputValue('#mkGoal'),'mana');
+    assert.equal(await p.inputValue('#mkSet'),'3');
+    console.log('Android web handoff passed: intent, browser fallback, share, no frame, restored filters');
     assert.deepEqual(errors,[]);
     console.log('ExileLab browser test passed · 5 screens · native calculation · fixture prices · rare JSON · weighted search');
   }catch(e){
