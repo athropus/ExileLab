@@ -77,14 +77,43 @@ local function uniqueModel(spec)
         if item.baseName ~= spec.baseType then
           itemLib.addRuneforgingBaseVariants(item)
           local selected
-          for index,baseId in pairs(item.baseTypeIds or {}) do
-            local base = data.itemBases[baseId]
-            if base and base.name == spec.baseType then
+          local line=item.baseLines and item.baseLines[spec.baseType]
+          for index,v in pairs(line and line.baseVariantList or {}) do
+            if v then
               assert(not selected, "Base com múltiplas variantes. Confira os implícitos.")
               selected=index
             end
           end
-          if selected then item.selectedBase=selected;item:BuildAndParseRaw() end
+          if selected then
+            item.selectedBase=selected
+            item:NormaliseVariantSelections()
+            item:BuildAndParseRaw()
+          else
+            -- The native picker generates a single crafting step. For a second
+            -- step only accept an unambiguous native path with identical implicits.
+            local id
+            for _,first in ipairs(data.runeforgingCrafts[item.baseName] or {}) do
+              local one=data.itemBases[first.baseTypeId]
+              for _,nextStep in ipairs(data.runeforgingCrafts[first.name] or {}) do
+                local two=data.itemBases[nextStep.baseTypeId]
+                if one and two and two.name==spec.baseType and one.implicit==item.base.implicit
+                  and two.implicit==one.implicit and #(data.itemBasesByName[two.name] or {})==1 then
+                  assert(not id, "Caminho de criação ambíguo.")
+                  id=two.id
+                end
+              end
+            end
+            if id then
+              local count=0
+              local variant=raw:gsub("[^\\r\\n]+",function(value)
+                if value==item.baseName then count=count+1;return spec.baseType end
+                return value
+              end)
+              assert(count==1,"Base sem variante segura.")
+              item=new("Item"):Item(variant,"UNIQUE",true)
+              assert(item.base and item.base.id==id,"O motor resolveu outra variante.")
+            end
+          end
         end
         if item.baseName == spec.baseType then
           assert(not match, "Mais de um modelo do PoB2 corresponde a este único.")

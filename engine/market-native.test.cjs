@@ -45,7 +45,7 @@ async function main(){
     {name:'The Sentry',baseType:'Gothic Quarterstaff'}
   ]}});
   console.log("Native weapon models", JSON.stringify(weapons.market.candidates.map(x=>x.error||x.baseName)));
-  assert.ok(weapons.market.candidates[0].output);
+  assert.ok(weapons.market.candidates.every(x=>x.output));
   for(const statSet of [2,3]){
     const selection={active:1,statSet};
     const sim=await run({...options,selection,market:{slot,audit:true,items:[ring]}});
