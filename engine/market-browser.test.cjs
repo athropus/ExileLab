@@ -155,6 +155,14 @@ Adds 9 to 23 Lightning Damage to Attacks
     assert.match(await p.innerText('#mkResults'),/3 divino/);
     assert.match(await p.innerText('#mkResults'),/20%/);
     console.log('Shared print passed on mobile: rare staff, Portuguese modifiers, auto simulation, Tempest Flurry');
+    await p.goto(appUrl+'&capture=3#el-item='+Buffer.from(require('./market-ice.cjs')).toString('base64url'));
+    await p.waitForSelector('#mkResults article',{timeout:42000});
+    assert.match(await p.innerText('#mkResults'),/Fragmentos de Gelo/);
+    assert.match(await p.innerText('#mkResults'),/200 divino/);
+    assert.equal(await p.isVisible('#mkForm'),false);
+    await p.click('#mkSettings > summary');
+    assert.ok(await p.isVisible('#mkForm'));
+    console.log('Ice trigger and compact comparison passed');
     assert.deepEqual(errors,[]);
     console.log('ExileLab browser test passed · 5 screens · native calculation · fixture prices · rare JSON · weighted search');
   }catch(e){

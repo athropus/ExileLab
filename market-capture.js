@@ -17,10 +17,17 @@ function readMarketCapture(text){
   if(!key)fail('Base sem identificação segura nesta prévia.');
   const name=lines[bi-1].replace(/^\(?[A-Za-z],\s+|\s+[a-z]:.*$/g,'').replace(/^[^A-Za-zÀ-ÿ]*|[^A-Za-zÀ-ÿ]*$/g,'').slice(0,80);
   const body=[name,key],base=SHOP_MOBILE_BASES[key];
-  let price='',physical,speed;
+  let price='',physical,speed,ice=0,trigger=false;
   for(const original of lines.slice(bi+1)){
-    let s=norm(original).replace(/^[ps$][1-6s]\s+/,'').replace(/\s*:\s*/g,': ').replace(/\s+%/g,'%')
+    let s=norm(original).replace(/^(?:[ps$][0-9sa]\s+)?\+\s*p\d\s+|^[ps$][0-9sa]\s+/,'').replace(/\s*:\s*/g,': ').replace(/\s+%/g,'%')
       .replace('habilidades de combate corpo','habilidades corpo').replace(/ignigao$/,'ignicao').replace(/[–—]/g,'-');
+    if(!s)continue;
+    s=s.trim().replace(/\.$/,'').replace(/^(\d+)% de aumento no dano fisico$/,'aumento de $1% no dano fisico')
+      .replace(/^drena ([\d.,]+)% do dano fisico como (mana|vida)$/,'sanguessugas representam $1% do dano fisico em $2')
+      .replace(/^\+(\d+) para a classificacao de precisao$/,'+$1 to Accuracy Rating');
+    const grant=s.match(/^concede fragmentos de gelo de nivel de habilidade (\d+)$/);
+    if(grant&&!ice){ice=Number(grant[1]);continue}
+    if(s==='acione fragmentos de gelo ao atingir um inimigo congelado'&&!trigger){trigger=true;continue}
     const m=s.match(/^[~-]?\s*(?:b\s*\/\s*o|price|preco:)\s*(\d+(?:[.,]\d+)?)\s+(.+)/);
     if(m){
       if(/^(divino|divine|exalted|exaltado|caos|chaos)s?$/.test(m[2]))price=m[1]+' '+m[2];
@@ -52,15 +59,24 @@ function readMarketCapture(text){
     warnings.push(q?'Qualidade estimada pelo DPS da arma em '+q+'%.':'Qualidade ilegível ou ausente. Cenário conservador com 0%.');
     body.push('Quality: +'+q+'%');
   }
+  if(!!ice!==trigger||ice>40)fail('Fragmentos de Gelo incompletos.');
+  if(ice)body.unshift('Rarity: Rare');
+  if(ice)warnings.unshift('Fragmentos de Gelo de nível '+ice+' só disparam ao atingir inimigos congelados. O dano extra fica fora da comparação.');
   const parsed=shopMobileItem(body);
   const blocks=parsed.normalized.split('\n--------\n'),header=blocks[0].split('\n');
   const find=rx=>blocks.find(x=>rx.test(x));
   const rune=find(/\(rune\)/)?.split('\n').map(x=>x.replace(' (rune)',''))||[];
   const implicit=find(/\(implicit\)/)?.replace(' (implicit)','');
   const explicit=blocks[blocks.indexOf(find(/^Item Level:/))+1+Number(!!rune.length)+Number(!!implicit)]?.split('\n');
+  if(ice&&explicit?.length!==5)fail('Afixos do bastão incompletos.');
   if(!explicit?.length)fail('Afixos incompletos.');
   const sockets=[];
-  if(rune.length){
+  const iron=rune[0]?.match(/^(\d+)% increased Physical Damage$/i);
+  if(iron){
+    const n=Number(iron[1])/20;
+    if(!Number.isInteger(n)||n<1||n>4||rune.length!==2||norm(rune[1])!=='bonded: '+iron[1]+'% increased effect of fully broken armour')fail('Runas físicas ambíguas.');
+    sockets.push('Sockets: '+Array(n).fill('S').join(' '),...Array(n).fill('Rune: Perfect Iron Rune'));
+  }else if(rune.length){
     const m=rune[0].match(/^Adds (\d+) to (\d+) (Fire|Lightning) Damage$/i);
     const fire=m?.[3].toLowerCase()==='fire',n=Number(m?.[1])/(fire?13:1);
     if(!Number.isInteger(n)||n<1||n>4||Number(m[2])!==n*(fire?16:30)||rune.length!==2||
@@ -72,6 +88,6 @@ function readMarketCapture(text){
     'Quality: '+find(/^Quality:/).match(/\d+/)[0],'LevelReq: '+find(/^Requires:/).match(/\d+/)[0],
     ...sockets,'Implicits: '+(rune.length+Number(!!implicit)),...rune.map(x=>'{enchant}{rune}'+x),
     ...(implicit?['{implicit}'+implicit]:[]),...explicit,...(blocks.includes('Corrupted')?['Corrupted']:[])].join('\n');
-  return {raw,warnings:[...warnings,...parsed.warnings],price};
+  return {raw,ice,warnings:[...warnings,...parsed.warnings],price};
 }
 if(typeof module==='object')module.exports=readMarketCapture;

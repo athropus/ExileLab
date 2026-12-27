@@ -731,7 +731,7 @@ function shopMobileMod(line){
  ];
  for(const [rx,fn] of rules){const m=s.match(new RegExp(rx,'i'));if(m)return fn(m)}
  // Only recognize known English forms; never silently remove unrecognized lines.
- if(/^(?:Adds \d+(?:\.\d+)? to \d+(?:\.\d+)? (?:Physical|Cold|Lightning|Fire|Chaos) Damage|\d+(?:\.\d+)?% increased (?:Physical Damage|Elemental Damage with Attacks|Critical Hit Chance|Attack Speed|Broken Stance Magnitude)|Bonded: \d+(?:\.\d+)?% increased (?:effect of Fully Broken Armour|Magnitude of Shock you inflict|Ignite Magnitude)|\+\d+ to (?:Dexterity|Strength|Intelligence|Level of all (?:Attack|Melee) Skills)|\d+(?:\.\d+)?% reduced Attribute Requirements|Leeches \d+(?:\.\d+)?% of Physical Damage as (?:Life|Mana)|Gain \d+ (?:Life|Mana) per Enemy Killed|\d+% chance to build an additional Combo on Hit)$/i.test(original))return original;
+ if(/^(?:Adds \d+(?:\.\d+)? to \d+(?:\.\d+)? (?:Physical|Cold|Lightning|Fire|Chaos) Damage|\d+(?:\.\d+)?% increased (?:Physical Damage|Elemental Damage with Attacks|Critical Hit Chance|Attack Speed|Broken Stance Magnitude)|Bonded: \d+(?:\.\d+)?% increased (?:effect of Fully Broken Armour|Magnitude of Shock you inflict|Ignite Magnitude)|\+\d+ to (?:Accuracy Rating|Dexterity|Strength|Intelligence|Level of all (?:Attack|Melee) Skills)|\d+(?:\.\d+)?% reduced Attribute Requirements|Leeches \d+(?:\.\d+)?% of Physical Damage as (?:Life|Mana)|Gain \d+ (?:Life|Mana) per Enemy Killed|\d+% chance to build an additional Combo on Hit)$/i.test(original))return original;
  throw Error('Modificador ainda não reconhecido: '+original+'. Não calculamos ignorando atributos.');
 }
 function shopMobileItem(lines,physicalDps=null){

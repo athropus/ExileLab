@@ -14,3 +14,13 @@ test('reject incomplete, ambiguous or unknown item',()=>{
   for(const s of [fixture+fixture,fixture.replace('21%','?'),fixture.replace('26 a','25 a'),fixture.replace('P2','incerto')])
     assert.throws(()=>parse(s));
 });
+test('hybrid affix, corruption, perfect iron runes and conditional ice',()=>{
+ const s=require('./market-ice.cjs');
+ for(const text of [s,s.replace('+ P8','P3 + P8').replace('SA','S4')]){
+   const {raw,ice,price}=parse(text);
+   assert.equal(ice,18);assert.equal(price,'200 divino');
+   assert.equal(raw.match(/Perfect Iron Rune/g).length,3);
+   for(const x of ['166% increased Physical Damage','+17 to Accuracy Rating','17% increased Attack Speed','Leeches 7.78% of Physical Damage as Mana','Corrupted'])assert.ok(raw.includes(x),x);
+ }
+ assert.throws(()=>parse(s.replace(/S1 Acione.*/,'') ));
+});

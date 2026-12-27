@@ -95,6 +95,7 @@
       (issues.length?'!':String(i+1).padStart(2,'0'))+'</span><div><b>'+esc(item.name)+'</b><small>'+esc(item.base)+'</small></div>'+
       '<div class="mk-price">'+(exact||p)+(exact&&item.price.currency!==q.currency?'<small>'+p+'</small>':'')+'</div></div>'+
       '<small>'+esc(context)+'</small>'+
+      (item.ice?'<p>Somente a habilidade selecionada. Fragmentos de Gelo (nível '+item.ice+') contra inimigos congelados ficam fora do cálculo.</p>':'')+
       (issues.length?'<p class="mk-alert">Fora do ranking · '+issues.map(esc).join(' · ')+'</p>':
         '<div class="mk-strip"><div>DPS combinado<b>'+delta(100,o.CombinedDPS/a.CombinedDPS*100,false,'%')+'</b></div>'+
         '<div>Escudo<b>'+delta(a.EnergyShield,o.EnergyShield)+'</b></div><div>Impacto<b>'+delta(0,impact)+'</b></div>'+
@@ -236,6 +237,10 @@
         e.preventDefault();
         if(!current()||$('mkSearch').disabled)return;
         const n=++seq,q=selection(),group=q.chosen.id;
+        if(q.mode==='capture'&&$('mkSettings')){
+          $('mkSettings').open=false;
+          $('mkStatus').scrollIntoView({block:'start'});
+        }
         ctl=new AbortController();
         const signal=AbortSignal.any([life.signal,ctl.signal]);
         const valid=()=>current()&&seq===n;
@@ -264,7 +269,7 @@
             const parsed=readMarketCapture(app.item);
             const x=identify(parsed.raw,catalog);
             if(!matches(q,x.kind,x.base))throw Error('Escolha uma posição compatível com '+x.base+'.');
-            pool.push({...x,capture:true,labelPrice:parsed.price});
+            pool.push({...x,capture:true,ice:parsed.ice,labelPrice:parsed.price});
             warn.push(...parsed.warnings);
             if(/physical damage as mana/i.test(q.current||'')&&!/physical damage as mana/i.test(x.raw))
               warn.unshift('Você perde a recuperação de mana por dano físico desta arma. Confira se consegue manter os ataques.');
@@ -351,9 +356,10 @@
             const ranked=M.rank(rows,q.goal);
             const ok=ranked.filter(x=>!x.issues.length).length;
             status(q.mode==='capture'?(ok?'Comparação concluída':'Confira os requisitos antes de comprar'):ok+' no ranking · '+(ranked.length-ok)+' para revisão · '+at+' de '+pool.length+' avaliados');
-            area.innerHTML='<div class="mk-summary">'+esc(caption)+'</div>'+notes()+
+            area.innerHTML='<div class="mk-summary">'+esc(q.mode==='capture'?q.chosen.name+' · '+$('mkCurrent').textContent:caption)+'</div>'+(q.mode==='capture'?'':notes())+
               (q.mode==='unique'?'<small>Modelos teóricos ordenados por impacto. A seleção inicial prioriza as referências com mais observações.</small>':'')+
               ranked.map((x,i)=>card(x,i,q)).join('')+
+              (q.mode==='capture'?'<details><summary>Notas da simulação</summary>'+esc(caption)+notes()+'</details>':'')+
               (at<pool.length?'<button id="mkMore" type="button">Simular mais '+Math.min(16,pool.length-at)+' itens</button>':'');
             if($('mkMore')){
               $('mkMore').disabled=$('mkSearch').disabled;
@@ -412,6 +418,15 @@
       };
       if(app?.item&&!consumed){
         consumed=true;
+        const settings=document.createElement('details');
+        settings.id='mkSettings';
+        settings.innerHTML='<summary>Ajustar habilidade ou equipamento</summary>';
+        $('mkResults').after(settings);
+        settings.append($('mkForm'));
+        const failure=message=>{
+          $('mkStatus').textContent='Não consegui ler a peça inteira. Volte ao app e escolha um print nítido do nome até o preço.';
+          $('mkResults').innerHTML='<details><summary>O que faltou ler?</summary><p>'+esc(message)+'</p></details>';
+        };
         $('mkMode').value='capture';
         controls();
         try{
@@ -423,8 +438,8 @@
           if(row[3]==='weapon')$('mkCategory').value=cat;
           controls();
           $('mkForm').requestSubmit();
-        }catch(e){$('mkStatus').textContent=e.message}
-        $('mkStatus').scrollIntoView({block:'center'});
+        }catch(e){failure(e.message)}
+        $('mkStatus').scrollIntoView({block:'start'});
       }
     }catch(e){
       if(!current())return;
