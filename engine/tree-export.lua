@@ -60,7 +60,11 @@ for id,gem in pairs(build.data.gems) do
   local tags={}
   for tag,v in pairs(gem.tags or {}) do if v==true then tags[#tags+1]=tag end end
   table.sort(tags)
-  catalogue.gems[id]={tags=table.concat(tags," "),weapon=gem.weaponRequirements}
+  local sets={}
+  for i,set in ipairs(gem.grantedEffect and gem.grantedEffect.statSets or {}) do
+    sets[i]=set.label or tostring(i)
+  end
+  catalogue.gems[id]={tags=table.concat(tags," "),weapon=gem.weaponRequirements,sets=#sets>1 and sets or nil}
 end
 local path=assert(destination:match("^(.*[/\\])")).."market-catalog.json"
 local outf=assert(io.open(path,"wb"))

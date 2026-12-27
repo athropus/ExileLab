@@ -74,6 +74,18 @@ local function uniqueModel(spec)
     for _,raw in pairs(list) do
       if type(raw) == "string" and raw:match("^%s*([^\r\n]+)") == spec.name then
         local item = new("Item"):Item(raw, "UNIQUE", true)
+        if item.baseName ~= spec.baseType then
+          itemLib.addRuneforgingBaseVariants(item)
+          local selected
+          for index,baseId in pairs(item.baseTypeIds or {}) do
+            local base = data.itemBases[baseId]
+            if base and base.name == spec.baseType then
+              assert(not selected, "Base com múltiplas variantes. Confira os implícitos.")
+              selected=index
+            end
+          end
+          if selected then item.selectedBase=selected;item:BuildAndParseRaw() end
+        end
         if item.baseName == spec.baseType then
           assert(not match, "Mais de um modelo do PoB2 corresponde a este único.")
           match = item

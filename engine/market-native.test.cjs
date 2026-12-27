@@ -7,7 +7,7 @@ const xml = '<PathOfBuilding2><Build level="90" className="Monk" targetVersion="
   '<Items activeItemSet="1"><Item id="1">Rarity: RARE\nTest Staff\nLong Quarterstaff\nQuality: 0\nImplicits: 0\n+80 to Dexterity\n+80 to Intelligence</Item>'+
   '<ItemSet id="1" weaponSet="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>'+
   '<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" mainActiveSkill="1" set1="true">'+
-  '<Gem nameSpec="Tempest Flurry" gemId="Metadata/Items/Gems/SkillGemTempestFlurry" skillId="TempestFlurryPlayer" level="3" quality="0" enabled="true" count="1"/>'+
+  '<Gem nameSpec="Tempest Flurry" gemId="Metadata/Items/Gems/SkillGemTempestFlurry" skillId="TempestFlurryPlayer" level="12" quality="0" enabled="true" count="1"/>'+
   '</Skill></SkillSet></Skills></PathOfBuilding2>';
 const options={xml,group:1,detail:'compact'};
 const slot='Ring 1';
@@ -36,6 +36,24 @@ async function main(){
   const weapon=await run({...options,market:{slot:'Weapon 1',audit:true,items:[staff]}});
   const w=weapon.market.candidates[0];
   assert.ok(w.corrupted && w.quality===20 && w.lines.rune===1, w.error||JSON.stringify([w.quality,w.corrupted,w.lines]));
+  console.log("Native requirements", JSON.stringify(w.issues));
+  assert.ok(w.issues.some(x=>x.includes("Tempest Flurry")),"Missing gem requirement failure");
+  const weapons=await run({...options,market:{slot:'Weapon 1',audit:true,models:[
+    {name:'Pillar of the Caged God',baseType:'Long Quarterstaff'},
+    {name:'Pillar of the Caged God',baseType:'Runeforged Long Quarterstaff'},
+    {name:'Pillar of the Caged God',baseType:'Runemastered Long Quarterstaff'},
+    {name:'The Sentry',baseType:'Gothic Quarterstaff'}
+  ]}});
+  console.log("Native weapon models", JSON.stringify(weapons.market.candidates.map(x=>x.error||x.baseName)));
+  assert.ok(weapons.market.candidates[0].output);
+  for(const statSet of [2,3]){
+    const selection={active:1,statSet};
+    const sim=await run({...options,selection,market:{slot,audit:true,items:[ring]}});
+    const check=await run({...options,selection,scenario:{equipment:[{slot,item:ring}]}});
+    const fast=sim.market.candidates[0].output.CombinedDPS, replaced=check.scenario.after.CombinedDPS;
+    console.log("Native stat set",statSet,fast,replaced);
+    assert.ok(fast>0 && Math.abs(fast-replaced)<=1e-6*Math.max(1,replaced));
+  }
   console.log('ExileLab market native passed',JSON.stringify({skill:r.skill,before:r.market.baseline.CombinedDPS,after:first.output.CombinedDPS,full:full.scenario.after.CombinedDPS,unique:u.name,weapon:w.name,elapsedMs:Date.now()-t}));
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
