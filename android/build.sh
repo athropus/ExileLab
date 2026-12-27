@@ -26,3 +26,12 @@ apk="build/ExileLab-Android.apk"
 "$tools/apksigner" verify --verbose --print-certs "$apk"
 "$tools/aapt2" dump badging "$apk" | grep -E '^(package|sdkVersion|targetSdkVersion|launchable-activity):'
 (cd build && sha256sum ExileLab-Android.apk > SHA256SUMS && cat SHA256SUMS)
+if [[ "${ANDROID_INSTRUMENTATION:-0}" == 1 ]]; then
+  mkdir -p "$temp/testclasses" "$temp/testdex"
+  javac --release 8 -encoding UTF-8 -cp "$platform/android.jar:$temp/classes" -d "$temp/testclasses" test/TabTest.java
+  "$tools/aapt2" link --manifest test/AndroidManifest.xml -I "$platform/android.jar" -o "$temp/test.apk"
+  "$tools/d8" --lib "$platform/android.jar" --classpath "$temp/classes" --min-api 26 --output "$temp/testdex" "$temp"/testclasses/app/exilelab/market/*.class
+  jar uf "$temp/test.apk" -C "$temp/testdex" classes.dex
+  "$tools/zipalign" -f 4 "$temp/test.apk" "$temp/test-aligned.apk"
+  "$tools/apksigner" sign --ks "$temp/preview.p12" --ks-pass pass:android --ks-key-alias preview --out build/instrumentation.apk "$temp/test-aligned.apk"
+fi

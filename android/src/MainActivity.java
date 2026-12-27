@@ -34,6 +34,11 @@ public final class MainActivity extends Activity {
         render();
     }
 
+    @Override public void onRestart() {
+        super.onRestart();
+        if (incoming == null) render();
+    }
+
     private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
 
     private GradientDrawable surface(int bg,int line) {
