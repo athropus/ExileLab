@@ -31,6 +31,7 @@
     const d=b-a;
     return '<span class="'+(d===0?'mk-same':(inverse?d<0:d>0)?'mk-up':'mk-down')+'">'+(d>0?'+':'')+fmt(d)+suffix+'</span>';
   };
+  let consumed=false;
   function official(url,label){
     const intent=app?.intent(url);
     if(intent)return '<div class="mk-tab-links"><a data-mk-tab rel="noreferrer noopener" href="'+esc(intent)+'">'+esc(label)+' ↗</a>'+
@@ -88,7 +89,7 @@
     const {item,c,issues,impact,value,market}=row,a=market.baseline,o=c.output;
     const p=item.cost>0?'≈ '+money(item.cost)+' '+names[q.currency]:'';
     const exact=item.price?money(Number(String(item.price.amount).replace(',','.')))+' '+names[item.price.currency]:'';
-    const context=item.model?'Modelo PoB2 · '+(item.count==null?'preço agregado':fmt(item.count)+' observações'):
+    const context=item.capture?'Item compartilhado · estimativa '+(item.labelPrice||'sem preço confirmado'):item.model?'Modelo PoB2 · '+(item.count==null?'preço agregado':fmt(item.count)+' observações'):
       item.price?'Observado em '+when(item.observedAt):'Equipamento salvo';
     return '<article class="mk-card'+(issues.length?' mk-review':'')+'"><div class="mk-head"><span class="mk-rank">'+
       (issues.length?'!':String(i+1).padStart(2,'0'))+'</span><div><b>'+esc(item.name)+'</b><small>'+esc(item.base)+'</small></div>'+
@@ -97,7 +98,8 @@
       (issues.length?'<p class="mk-alert">Fora do ranking · '+issues.map(esc).join(' · ')+'</p>':
         '<div class="mk-strip"><div>DPS combinado<b>'+delta(100,o.CombinedDPS/a.CombinedDPS*100,false,'%')+'</b></div>'+
         '<div>Escudo<b>'+delta(a.EnergyShield,o.EnergyShield)+'</b></div><div>Impacto<b>'+delta(0,impact)+'</b></div>'+
-        '<div>Pontos/'+names[q.currency]+'<b>'+fmt(value)+'</b></div></div>')+
+        (item.capture?'<div>Mana livre<b>'+delta(a.ManaUnreserved,o.ManaUnreserved)+'</b></div>':'<div>Pontos/'+names[q.currency]+'<b>'+fmt(value)+'</b></div>')+'</div>')+
+      (item.capture&&o&&!issues.length?'<p><strong>'+(impact>0?'Melhora':impact<0?'Piora':'Sem mudança')+' no critério escolhido</strong> · DPS combinado de '+fmt(a.CombinedDPS)+' para '+fmt(o.CombinedDPS)+'</p>':'')+
       '<details><summary>Comparação com o equipado</summary>'+
       (o?metricTable(a,o):'')+'<h4>Equipado</h4><pre>'+esc(q.current||'Posição vazia')+'</pre>'+
       '<h4>'+(item.model?'Modelo teórico do PoB2':'Item avaliado')+'</h4><pre>'+esc(item.raw||c.model||'Sem modelo compatível')+'</pre></details>'+
@@ -138,7 +140,7 @@
       const sourceName=source.active?'Anúncios conectados':source.offline?'Fonte de anúncios indisponível':'Sem provedor de anúncios';
       root.innerHTML='<form id="mkForm"><div class="mk-top"><div><span class="mk-mark">◆</span> '+esc(b.character.className)+' · nível '+esc(b.character.level)+'</div><small>'+sourceName+'</small></div>'+
         '<div class="mk-grid"><label>Equipamento<select id="mkSlot">'+opts(slots,first)+'</select></label>'+
-        '<label>Fonte<select id="mkMode">'+opts([...(source.active?[['feed','Anúncios autorizados']]:[]),['unique','Únicos · preços de referência'],['guided','Raros · busca guiada no Trade'],['saved','Itens das builds salvas'],['file','Lote de ofertas em JSON']],source.active?'feed':'unique')+'</select></label></div>'+
+        '<label>Fonte<select id="mkMode">'+opts([...(app?.item?[['capture','Item compartilhado']]:[]),...(source.active?[['feed','Anúncios autorizados']]:[]),['unique','Únicos · preços de referência'],['guided','Raros · busca guiada no Trade'],['saved','Itens das builds salvas'],['file','Lote de ofertas em JSON']],source.active?'feed':'unique')+'</select></label></div>'+
         '<section class="mk-equipped"><small>Equipado</small><b id="mkCurrent"></b><small id="mkBase"></small></section>'+
         (app?.enabled?'<div class="mk-phone"><small>Feche a aba do Trade para voltar. Para guardar a busca, use Compartilhar → ExileLab no navegador.</small>'+
           (app.shared?'<div id="mkReceived"><strong>Pesquisa recebida · '+esc(app.shared.league)+'</strong>'+
@@ -192,8 +194,8 @@
           $('mkSetLabel').hidden=!sets.length;
           $('mkSet').innerHTML=opts([['','Conforme o XML'],...sets.map((label,i)=>[i+1,label])],'');
         }
-        const saved=q.mode==='saved',guided=q.mode==='guided';
-        $('mkSearch').textContent=guided?'Preparar busca de raros':'Pesquisar e simular';
+        const saved=['saved','capture'].includes(q.mode),guided=q.mode==='guided';
+        $('mkSearch').textContent=q.mode==='capture'?'Comparar com o equipado':guided?'Preparar busca de raros':'Pesquisar e simular';
         $('mkFileLabel').hidden=q.mode!=='file';
         $('mkLeagueLabel').hidden=$('mkCapLabel').hidden=saved;
         $('mkGoal').querySelector('option[value=value]').disabled=saved||guided;
@@ -201,7 +203,7 @@
         $('mkMechanics').textContent=['Grupo '+s.id,'Gema '+s.gem.level+' / '+s.gem.quality+'%',...s.tags.map(k=>labels[k]).filter(Boolean)].join(' · ');
         $('mkReason').textContent=(info.estimated?'O XML indica '+(info.declared?.name||'um grupo indisponível')+'. Sugestão pelas gemas ativas: '+info.pick.name+'. ':'')+
           (s.supports.length?'Suportes: '+s.supports.join(', ')+'.':'');
-        $('mkExplain').textContent=({unique:'Cada preço é uma estimativa da liga. A simulação usa os valores padrão de um único no PoB2. Não há oferta ou vendedor confirmado.',
+        $('mkExplain').textContent=({capture:'Confira a habilidade e o espaço equipado. A estimativa depende da leitura correta do print.',unique:'Cada preço é uma estimativa da liga. A simulação usa os valores padrão de um único no PoB2. Não há oferta ou vendedor confirmado.',
           guided:'O PoB2 estima o valor dos atributos para a sua build. Você abre a pesquisa pronta no site oficial. Os anúncios ficam no Trade, que pode exigir login para usar pesos.',
           saved:'Compara equipamentos compatíveis das versões salvas, sem cotação ou oferta.',
           file:'Arquivo de intercâmbio local, sem verificação do vendedor. O Lab não lê cookies nem coleta anúncios do site.',
@@ -225,7 +227,7 @@
       const buildHash=await hashXML(b.originalXML);
       if(!current())return;
       if(app?.enabled){
-        if(resume&&app.restore(buildHash,$,controls))$('mkStatus').textContent='Filtros recuperados. Pesquise para atualizar os resultados.';
+        if(resume&&!app.item&&app.restore(buildHash,$,controls))$('mkStatus').textContent='Filtros recuperados. Pesquise para atualizar os resultados.';
         root.addEventListener('click',e=>{
           if(e.target.closest('[data-mk-tab]'))app.remember(buildHash,$);
         },true);
@@ -253,12 +255,18 @@
         try{
           if(!q.category)throw Error('Selecione o tipo de arma.');
           if(q.treeVersion!=='1_0')throw Error('Esta prévia requer uma árvore PoB2 da versão 1_0.');
-          if(q.mode!=='saved'&&(!q.league||q.league.length>80))throw Error('Confira a liga antes de consultar preços.');
-          q.cap=q.mode!=='saved'&&val('mkCap').trim()?M.amount(val('mkCap')):null;
+          if(!['saved','capture'].includes(q.mode)&&(!q.league||q.league.length>80))throw Error('Confira a liga antes de consultar preços.');
+          q.cap=!['saved','capture'].includes(q.mode)&&val('mkCap').trim()?M.amount(val('mkCap')):null;
           const warn=[],rejected=[],pool=[];
           const url='/api/economy?league='+encodeURIComponent(q.league);
           let fx;
-          if(q.mode==='unique'){
+          if(q.mode==='capture'){
+            const parsed=readMarketCapture(app.item);
+            const x=identify(parsed.raw,catalog);
+            if(!matches(q,x.kind,x.base))throw Error('Escolha uma posição compatível com '+x.base+'.');
+            pool.push({...x,capture:true,labelPrice:parsed.price});
+            warn.push(...parsed.warnings);
+          }else if(q.mode==='unique'){
             status('Consultando preços de referência da liga…');
             fx=await request(url+'&kind='+kindFor(q.slot,q.category),signal);
             if(fx.league!==q.league||!Array.isArray(fx.references))throw Error('Referências incompatíveis.');
@@ -340,7 +348,7 @@
           const draw=()=>{
             const ranked=M.rank(rows,q.goal);
             const ok=ranked.filter(x=>!x.issues.length).length;
-            status(ok+' no ranking · '+(ranked.length-ok)+' para revisão · '+at+' de '+pool.length+' avaliados');
+            status(q.mode==='capture'?(ok?'Comparação concluída':'Confira os requisitos antes de comprar'):ok+' no ranking · '+(ranked.length-ok)+' para revisão · '+at+' de '+pool.length+' avaliados');
             area.innerHTML='<div class="mk-summary">'+esc(caption)+'</div>'+notes()+
               (q.mode==='unique'?'<small>Modelos teóricos ordenados por impacto. A seleção inicial prioriza as referências com mais observações.</small>':'')+
               ranked.map((x,i)=>card(x,i,q)).join('')+
@@ -400,6 +408,22 @@
         }catch(e){status(signal.aborted?'Consulta cancelada.':e.name==='TimeoutError'?'Tempo esgotado. Tente novamente.':e.message)}
         finally{if(valid()){$('mkSearch').disabled=false;$('mkStop').hidden=true}}
       };
+      if(app?.item&&!consumed){
+        consumed=true;
+        $('mkMode').value='capture';
+        controls();
+        try{
+          const x=identify(readMarketCapture(app.item).raw,catalog),cat=category(x.kind);
+          const row=slots.find(t=>t[2]===cat)||slots.find(t=>t[0].startsWith(
+            ['armour.shield','armour.focus','armour.quiver'].includes(cat)?'Weapon 2':'Weapon 1'));
+          if(!cat||!row)throw Error('A base não foi identificada pelo PoB2.');
+          $('mkSlot').value=row[0];controls(true);
+          if(row[3]==='weapon')$('mkCategory').value=cat;
+          controls();
+          $('mkForm').requestSubmit();
+        }catch(e){$('mkStatus').textContent=e.message}
+        $('mkStatus').scrollIntoView({block:'center'});
+      }
     }catch(e){
       if(!current())return;
       root.innerHTML='<p>'+esc(e.message)+'</p><button id="mkFallback">Abrir filtros manuais</button>';
@@ -413,7 +437,7 @@
       const tip=document.createElement('p');
       tip.id='mkAppTip';
       tip.className='mk-phone';
-      tip.textContent=(app.shared?'Pesquisa recebida de '+app.shared.league+'. ':'')+
+      tip.textContent=(app.item?'Item recebido. ':app.shared?'Pesquisa recebida de '+app.shared.league+'. ':'')+
         'Importe a build do PoB2 e toque em Pesquisar no mercado para começar.';
       document.querySelector('main').prepend(tip);
     }

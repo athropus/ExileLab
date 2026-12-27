@@ -129,6 +129,22 @@ async function test(){
     assert.equal(await p.inputValue('#mkGoal'),'mana');
     assert.equal(await p.inputValue('#mkSet'),'3');
     console.log('Android web handoff passed: intent, browser fallback, share, no frame, restored filters');
+    const captured=`Rarity: RARE
+Dawn Band
+Gold Ring
+Item Level: 80
+Quality: 0
+LevelReq: 30
+Implicits: 1
+{implicit}10% increased Rarity of Items found
+Adds 9 to 23 Lightning Damage to Attacks
++30 to maximum Mana`;
+    await p.goto(appUrl+'&capture=1#el-item='+Buffer.from(captured).toString('base64url'));
+    await p.waitForSelector('#mkResults article',{timeout:42000});
+    assert.equal(await p.inputValue('#mkSlot'),'Ring 1');
+    assert.equal(await p.inputValue('#mkMode'),'capture');
+    assert.equal(new URL(p.url()).hash,'');
+    assert.match(await p.innerText('#mkResults'),/Dawn Band/);
     assert.deepEqual(errors,[]);
     console.log('ExileLab browser test passed · 5 screens · native calculation · fixture prices · rare JSON · weighted search');
   }catch(e){

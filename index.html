@@ -715,6 +715,7 @@ function shopMobileMod(line){
   ['^aumento de '+n+'% no dano fisico$',m=>m[1]+'% increased Physical Damage'],
   ['^aumento de '+n+'% no dano elemental com ataques$',m=>m[1]+'% increased Elemental Damage with Attacks'],
   ['^aumento de '+n+'% na magnitude da postura quebrada$',m=>m[1]+'% increased Broken Stance Magnitude'],
+  ['^(?:vinculado|ligado): aumento de '+n+'% na magnitude da ignicao$',m=>'Bonded: '+m[1]+'% increased Ignite Magnitude'],
   ['^(?:vinculado|ligado): aumenta em '+n+'% o efeito de armadura totalmente quebrada$',m=>'Bonded: '+m[1]+'% increased effect of Fully Broken Armour'],
   ['^(?:vinculado|ligado): magnitude do choque infligid[ao] aumentad[ao] em '+n+'%$',m=>'Bonded: '+m[1].replace(',','.')+'% increased Magnitude of Shock you inflict'],
   ['^\\+?'+n+' (?:para o|ao|a[o]?) nivel de todas as habilidades de ataque$',m=>'+'+m[1]+' to Level of all Attack Skills'],
@@ -730,7 +731,7 @@ function shopMobileMod(line){
  ];
  for(const [rx,fn] of rules){const m=s.match(new RegExp(rx,'i'));if(m)return fn(m)}
  // Only recognize known English forms; never silently remove unrecognized lines.
- if(/^(?:Adds \d+(?:\.\d+)? to \d+(?:\.\d+)? (?:Physical|Cold|Lightning|Fire|Chaos) Damage|\d+(?:\.\d+)?% increased (?:Physical Damage|Elemental Damage with Attacks|Critical Hit Chance|Attack Speed|Broken Stance Magnitude)|Bonded: \d+(?:\.\d+)?% increased (?:effect of Fully Broken Armour|Magnitude of Shock you inflict)|\+\d+ to (?:Dexterity|Strength|Intelligence|Level of all (?:Attack|Melee) Skills)|\d+(?:\.\d+)?% reduced Attribute Requirements|Leeches \d+(?:\.\d+)?% of Physical Damage as (?:Life|Mana)|Gain \d+ (?:Life|Mana) per Enemy Killed|\d+% chance to build an additional Combo on Hit)$/i.test(original))return original;
+ if(/^(?:Adds \d+(?:\.\d+)? to \d+(?:\.\d+)? (?:Physical|Cold|Lightning|Fire|Chaos) Damage|\d+(?:\.\d+)?% increased (?:Physical Damage|Elemental Damage with Attacks|Critical Hit Chance|Attack Speed|Broken Stance Magnitude)|Bonded: \d+(?:\.\d+)?% increased (?:effect of Fully Broken Armour|Magnitude of Shock you inflict|Ignite Magnitude)|\+\d+ to (?:Dexterity|Strength|Intelligence|Level of all (?:Attack|Melee) Skills)|\d+(?:\.\d+)?% reduced Attribute Requirements|Leeches \d+(?:\.\d+)?% of Physical Damage as (?:Life|Mana)|Gain \d+ (?:Life|Mana) per Enemy Killed|\d+% chance to build an additional Combo on Hit)$/i.test(original))return original;
  throw Error('Modificador ainda não reconhecido: '+original+'. Não calculamos ignorando atributos.');
 }
 function shopMobileItem(lines,physicalDps=null){
@@ -784,7 +785,7 @@ function shopMobileItem(lines,physicalDps=null){
    rune=mods.slice(0,2);explicit=mods.slice(2);stormRunes=count;
   }
  }
- if(rune.some(x=>!/^(?:Adds \d+ to \d+ (?:Cold|Lightning|Fire|Physical) Damage|\d+% increased Physical Damage|Bonded: \d+% increased (?:effect of Fully Broken Armour|Magnitude of Shock you inflict))$/i.test(x)))throw Error('Não foi possível separar os modificadores de runa do anúncio.');
+ if(rune.some(x=>!/^(?:Adds \d+ to \d+ (?:Cold|Lightning|Fire|Physical) Damage|\d+% increased Physical Damage|Bonded: \d+% increased (?:effect of Fully Broken Armour|Magnitude of Shock you inflict|Ignite Magnitude))$/i.test(x)))throw Error('Não foi possível separar os modificadores de runa do anúncio.');
  if(explicit.some(x=>/^Bonded:/i.test(x)))throw Error('Modificador vinculado fora do grupo de runas. Copie o anúncio completo.');
  if(!rarity){if(explicit.length!==6)throw Error('Raridade ausente. Inclua Raridade: Raro, Único ou Mágico antes do nome.');rarity='Rare'}
  const warnings=['Importação de anúncio sem cabeçalhos completos: verifique raridade, origem dos afixos e runas. Simulação estimada.'];
@@ -998,5 +999,5 @@ function shopResult(r,sort='score',limit=5){
 }
 function shopHistory(){let list=Array.isArray(state.marketHistory)?state.marketHistory:[];showModal('Comparações salvas','Mercado',(list.length?list.slice().reverse().map((x,i)=>action('shopSaved'+i,(shopRows(state[selected]).find(y=>y[0]===x.market.slot)?.[1]||x.market.slot)+' · '+x.build,x.at.slice(0,10)+' · '+x.market.candidates.length+' candidato(s)')).join(''):'<p>Nenhuma comparação registrada.</p>')+'<button id="shopHistoryBack" class="quiet wide">Voltar à comparação</button>');list.slice().reverse().forEach((x,i)=>{$('shopSaved'+i).onclick=()=>shopResult(x)});$('shopHistoryBack').onclick=()=>shopCompare()}
 
-</script><script src="/passives.js"></script><script src="/scenario.js"></script><script src="/market-core.js"></script><script src="/market-app.js"></script><script src="/market-ui.js"></script><script src="/workspace.js"></script><script src="/battle-model.js"></script><script src="/auto-battle-model.js"></script><script src="/auto-battle.js"></script><script src="/battle.js"></script>
+</script><script src="/passives.js"></script><script src="/scenario.js"></script><script src="/market-core.js"></script><script src="/market-app.js"></script><script src="/market-capture.js"></script><script src="/market-ui.js"></script><script src="/workspace.js"></script><script src="/battle-model.js"></script><script src="/auto-battle-model.js"></script><script src="/auto-battle.js"></script><script src="/battle.js"></script>
 </body></html>

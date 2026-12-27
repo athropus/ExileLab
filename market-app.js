@@ -1,4 +1,4 @@
-// The Android companion and this browser exchange only an official search URL.
+// The Android companion and this browser exchange a search URL or a reviewed item.
 // The Lab never embeds Trade, fetches it in the background or reads its document.
 (function(root,create){
   if(typeof module==='object'&&module.exports)module.exports=create;
@@ -25,7 +25,17 @@
     return 'intent://trade/open/'+token(search.url)+'#Intent;scheme=exilelab;package=app.exilelab.market;S.browser_fallback_url='+
       encodeURIComponent(search.url)+';end';
   }
-  let shared=null;
+  let shared=null,item=null;
+  if(enabled&&win.location.hash.startsWith('#el-item=')){
+    const value=win.location.hash.slice(9);
+    win.history.replaceState(win.history.state,'',win.location.pathname+win.location.search);
+    try{
+      if(/^[A-Za-z0-9_-]{40,8000}$/.test(value)){
+        const data=win.atob(value.replaceAll('-','+').replaceAll('_','/'));
+        item=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(data,x=>x.charCodeAt(0)));
+      }
+    }catch{/* Malformed share */}
+  }
   if(enabled&&win.location.hash.startsWith('#el-search=')){
     const value=win.location.hash.slice('#el-search='.length);
     win.history.replaceState(win.history.state,'',win.location.pathname+win.location.search);
@@ -60,5 +70,5 @@
       return true;
     }catch{return false}
   }
-  return {enabled,read,intent,shared,remember,restore};
+  return {enabled,read,intent,shared,item,remember,restore};
 });
