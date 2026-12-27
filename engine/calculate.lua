@@ -148,7 +148,13 @@ local function report()
     configWarnings[#configWarnings+1]="Cargas forçadas acima do limite."
   end
   local marketResult
-  if request.market then
+  if request.market and request.market.audit then
+    local directory=assert(arg[0]:match("^(.*[/\\\\])"))
+    local audited=dofile(directory.."market.lua").compare(build,request.market)
+    return {engineVersion=launch.versionNumber, mainGroup=group,skill=active.grantedEffect.name,
+      skillSelection=selectionOf(env,skill,""), availableSkills=describeGroup(skill),
+      configWarnings=configWarnings,market=audited,output=audited.baseline}
+  elseif request.market then
     local m = request.market
     local slot = assert(build.itemsTab.slots[m.slot], "Unknown market slot")
     local calcFunc, base = tab:GetMiscCalculator()

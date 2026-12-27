@@ -45,3 +45,23 @@ f:write('{"version":"1_0","commit":"fe64d19f40608af7595d4a737441c7651aa33e2f","n
 for i,n in ipairs(nodes) do f:write(i==1 and "" or ",",n.json) end
 f:write(']}\n'); f:close()
 print("ExileLab tree exported: "..#nodes.." nodes")
+
+-- Minimal classification metadata, derived from the same version as the
+-- evaluator. No images, player snapshots or full item definitions.
+local catalogue = {commit="fe64d19f40608af7595d4a737441c7651aa33e2f",bases={},gems={}}
+for _,base in pairs(build.data.itemBases) do
+  if base.name then
+    local kind=base.subType=="Warstaff" and "Warstaff" or base.type
+    local old=catalogue.bases[base.name]
+    catalogue.bases[base.name]=(old~=nil and old~=kind) and "ambiguous" or kind
+  end
+end
+for id,gem in pairs(build.data.gems) do
+  local tags={}
+  for tag,v in pairs(gem.tags or {}) do if v==true then tags[#tags+1]=tag end end
+  table.sort(tags)
+  catalogue.gems[id]={tags=table.concat(tags," "),weapon=gem.weaponRequirements}
+end
+local path=assert(destination:match("^(.*[/\\])")).."market-catalog.json"
+local outf=assert(io.open(path,"wb"))
+outf:write(require("dkjson").encode(catalogue));outf:close()

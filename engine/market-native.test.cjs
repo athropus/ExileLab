@@ -1,0 +1,39 @@
+// Synthetic XML. No player snapshots and no market or account access.
+const assert = require('node:assert/strict');
+const {run} = require('./handler.cjs');
+const xml = '<PathOfBuilding2><Build level="90" className="Monk" targetVersion="0_1" mainSocketGroup="1" characterLevelAutoMode="false"/>'+
+  '<Tree activeSpec="1"><Spec treeVersion="1_0" classId="10" ascendClassId="0" nodes="" /></Tree>'+
+  '<Items activeItemSet="1"><Item id="1">Rarity: RARE\nTest Staff\nLong Quarterstaff\nQuality: 0\nImplicits: 0\n+80 to Dexterity\n+80 to Intelligence</Item>'+
+  '<ItemSet id="1" weaponSet="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>'+
+  '<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" mainActiveSkill="1" set1="true">'+
+  '<Gem nameSpec="Tempest Flurry" gemId="Metadata/Items/Gems/SkillGemTempestFlurry" skillId="TempestFlurryPlayer" level="3" quality="0" enabled="true" count="1"/>'+
+  '</Skill></SkillSet></Skills></PathOfBuilding2>';
+const options={xml,group:1,detail:'compact'};
+const slot='Ring 1';
+const ring='Rarity: RARE\nDawn Band\nGold Ring\nItem Level: 80\nQuality: 0\nLevelReq: 30\nImplicits: 1\n{implicit}10% increased Rarity of Items found\nAdds 9 to 23 Lightning Damage to Attacks\n+30 to maximum Mana';
+const staff='Rarity: RARE\nOther Staff\nLong Quarterstaff\nQuality: 20\nSockets: S\nRune: Soul Core of Citaqualotl\nImplicits: 1\n{enchant}{rune}40% increased Elemental Damage with Attacks\nAdds 5 to 15 Physical Damage\nCorrupted';
+async function main(){
+  const t=Date.now();
+  const r=await run({...options,market:{slot,audit:true,items:[ring,staff,'Rarity: RARE\nDawn\nNot A Real Base',ring]}});
+  const [first,wrong,unknown,last]=r.market.candidates;
+  console.log('Native market',r.skill,r.market.effectId,r.market.baseline.CombinedDPS,first.output?.CombinedDPS,first.error,Date.now()-t,'ms');
+  assert.equal(r.skill,'Tempest Flurry');
+  assert.ok(r.market.baseline.CombinedDPS>0);
+  assert.ok(first.output?.CombinedDPS>r.market.baseline.CombinedDPS,first.error);
+  assert.ok(wrong.error && unknown.error);
+  assert.deepEqual(first.output,last.output);
+  assert.equal(first.output.Mana-r.market.baseline.Mana,30);
+  const full=await run({...options,scenario:{equipment:[{slot,item:ring}]}});
+  for(const k of ['CombinedDPS','TotalDPS','Mana','Speed','CritChance','EnergyShield']){
+    const expected=full.scenario.after[k],actual=first.output[k];
+    assert.ok(Number.isFinite(actual)&&Math.abs(expected-actual)<=1e-6*Math.max(1,Math.abs(expected)),k+' '+expected+' vs '+actual);
+  }
+  const model=await run({...options,market:{slot,audit:true,models:[{name:'Andvarius',baseType:'Gold Ring'}]}});
+  const u=model.market.candidates[0];
+  assert.ok(u.model && u.output.Dex>model.market.baseline.Dex, u.error||'Unique model failed');
+  const weapon=await run({...options,market:{slot:'Weapon 1',audit:true,items:[staff]}});
+  const w=weapon.market.candidates[0];
+  assert.ok(w.corrupted && w.quality===20 && w.lines.rune===1, w.error||JSON.stringify([w.quality,w.corrupted,w.lines]));
+  console.log('ExileLab market native passed',JSON.stringify({skill:r.skill,before:r.market.baseline.CombinedDPS,after:first.output.CombinedDPS,full:full.scenario.after.CombinedDPS,unique:u.name,weapon:w.name,elapsedMs:Date.now()-t}));
+}
+main().catch(e=>{console.error(e);process.exitCode=1});
