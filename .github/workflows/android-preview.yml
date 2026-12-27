@@ -1,0 +1,25 @@
+name: Android preview
+on:
+  push:
+    branches: [feat/mercado-pob2]
+    paths: ['android/**', '.github/workflows/android-preview.yml', 'market-app.js']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Compile and verify preview APK
+        run: bash android/build.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ExileLab-Android
+          path: |
+            android/build/ExileLab-Android.apk
+            android/build/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
