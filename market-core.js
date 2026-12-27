@@ -50,6 +50,10 @@
     assert(finite(result)&&result>0,'Conversão inválida.');
     return result;
   }
+  function needsRates(feed,to){
+    return Array.isArray(feed?.listings)&&feed.listings.length<=40&&feed.listings.some(x=>
+      codes.includes(x?.price?.currency)&&x.price.currency!==to);
+  }
   function clean(v,max=130){
     assert(typeof v==='string'&&v.trim()&&v.length<=max&&!/[\x00-\x1f\x7f<>{}]/.test(v),'Campo ausente ou inválido.');
     return v.trim();
@@ -213,5 +217,5 @@
     }).sort((a,b)=>Number(!!a.issues.length)-Number(!!b.issues.length)||
       (goal==='value'?(b.value||0)-(a.value||0):0)||(b.impact??-Infinity)-(a.impact??-Infinity)||(a.item.cost||0)-(b.item.cost||0));
   }
-  return {readBuildFile,amount,converted,encodeItem,offerLink,normalizeFeed,profile,hints,inspect,score,rank};
+  return {readBuildFile,amount,converted,needsRates,encodeItem,offerLink,normalizeFeed,profile,hints,inspect,score,rank};
 });

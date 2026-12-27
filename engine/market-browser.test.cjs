@@ -85,13 +85,23 @@ async function test(){
     await p.selectOption('#mkSlot','Weapon 1');
     assert.equal(await p.inputValue('#mkCategory'),'weapon.warstaff');
     assert.equal(await p.locator('#mkResults article').count(),0);
+    await p.selectOption('#mkMode','guided');
+    await p.click('#mkSearch');
+    await p.waitForSelector('#mkResults article a',{timeout:42000});
+    assert.match(await p.innerText('#mkStatus'),/Pesos calculados pelo PoB2/);
+    const guided=await p.locator('#mkResults article a').getAttribute('href');
+    const rare=JSON.parse(require('node:zlib').gunzipSync(Buffer.from(guided.split('/').at(-1),'base64url')));
+    assert.equal(rare.filters.type_filters.filters.category.option,'weapon.warstaff');
+    assert.equal(rare.filters.type_filters.filters.rarity.option,'rare');
+    assert.equal(rare.stats[0].type,'weight');
+    assert.ok(rare.stats[0].filters.length>0&&rare.stats[0].filters.every(y=>y.value.weight>0));
     await p.fill('#mkCap','-2');
     await p.click('#mkSearch');
     assert.match(await p.innerText('#mkStatus'),/inválido/);
     await p.click('#mkAdvanced');
     assert.ok(await p.locator('#shopSlot').isVisible());
     assert.deepEqual(errors,[]);
-    console.log('ExileLab browser test passed · 5 screens · native calculation · fixture prices');
+    console.log('ExileLab browser test passed · 5 screens · native calculation · fixture prices · rare JSON · weighted search');
   }catch(e){
     if(p)console.error('UI diagnostic',await p.locator('#modalBody').innerText({timeout:1000}).then(t=>t.slice(-750)).catch(()=>'-'));
     throw e;

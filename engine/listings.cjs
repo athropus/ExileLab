@@ -1,6 +1,6 @@
 'use strict';
 const {economy,fail,readJSON,seconds}=require('./economy.cjs');
-const {normalizeFeed}=require(require('node:fs').existsSync(__dirname+'/market-core.js')?'./market-core.js':'../market-core.js');
+const {normalizeFeed,needsRates}=require(require('node:fs').existsSync(__dirname+'/market-core.js')?'./market-core.js':'../market-core.js');
 const slots=/^(Weapon [12]( Swap| Set 3)?|Body Armour|Gloves|Boots|Helmet|Belt|Ring [123]|Amulet|Charm [123]|Flask [12]|Jewel \d{1,8})$/;
 function filters(body){
   if(!body||typeof body.league!=='string'||!/^[\p{L}\p{N} .()'_-]{1,80}$/u.test(body.league)||
@@ -38,7 +38,7 @@ function provider(env=process.env,fetcher=fetch,clock=Date.now){
     if(!r.ok)throw fail(502,'O provedor não retornou ofertas válidas.');
     const feed=await readJSON(r,1100000);
     let fx;
-    if(Array.isArray(feed?.listings)&&feed.listings.some(x=>x?.price?.currency!==q.currency)){
+    if(needsRates(feed,q.currency)){
       try{fx=await exchange(q.league)}catch{/* Other currencies fail per row. */}
     }
     try{

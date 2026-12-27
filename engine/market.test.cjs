@@ -33,6 +33,11 @@ test('câmbio exige moeda, liga e horário e preserva moeda idêntica',()=>{
   assert.throws(()=>M.converted(p,'divine',fx,league,now+3600001));
   assert.throws(()=>M.converted(p,'divine',{...fx,rates:{}},league,now));
 });
+test('registros incompletos não provocam consultas de câmbio',()=>{
+  assert.equal(M.needsRates({...feed,listings:[null,offer,{}]},'divine'),false);
+  assert.equal(M.needsRates({...feed,listings:[null,offer,{}]},'chaos'),true);
+  assert.equal(M.needsRates({...feed,listings:Array(41).fill(offer)},'chaos'),false);
+});
 test('arquivos grandes ficam limitados à build, sem leitura integral',async()=>{
   const input=JSON.stringify({schema:'exilelab/0.1',state:{actual:{source:'PoB2',notes:'} " \\\\ {',originalXML:xml}}});
   const file={size:150000000,slice:(a,b)=>{assert.equal(b,4000000);return new Blob([input.slice(0,-2)])}};

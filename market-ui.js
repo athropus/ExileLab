@@ -1,6 +1,6 @@
 /* global ExileMarket, shopRows, shopQuery, shopNew, shopOptions, shopWeightDefaults,
    shopEligible, SHOP_WEAPON_CATS, SHOP_CAT_NAMES, shopUrl, shopModal, itemName,
-   parseXML, showModal, modal, state, selected, hashXML, CALC_COMMIT, $, esc */
+   parseXML, showModal, modal, state, selected, hashXML, CALC_COMMIT, SHOP_AFFIX_MAP, $, esc */
 (()=>{
   'use strict';
   const M=ExileMarket;
@@ -134,7 +134,7 @@
       const sourceName=source.active?'Anúncios conectados':source.offline?'Fonte de anúncios indisponível':'Sem provedor de anúncios';
       root.innerHTML='<form id="mkForm"><div class="mk-top"><div><span class="mk-mark">◆</span> '+esc(b.character.className)+' · nível '+esc(b.character.level)+'</div><small>'+sourceName+'</small></div>'+
         '<div class="mk-grid"><label>Equipamento<select id="mkSlot">'+opts(slots,first)+'</select></label>'+
-        '<label>Fonte<select id="mkMode">'+opts([...(source.active?[['feed','Anúncios autorizados']]:[]),['unique','Únicos · preços de referência'],['saved','Itens das builds salvas'],['file','Lote de ofertas em JSON']],source.active?'feed':'unique')+'</select></label></div>'+
+        '<label>Fonte<select id="mkMode">'+opts([...(source.active?[['feed','Anúncios autorizados']]:[]),['unique','Únicos · preços de referência'],['guided','Raros · busca guiada no Trade'],['saved','Itens das builds salvas'],['file','Lote de ofertas em JSON']],source.active?'feed':'unique')+'</select></label></div>'+
         '<section class="mk-equipped"><small>Equipado</small><b id="mkCurrent"></b><small id="mkBase"></small></section>'+
         '<div class="mk-grid"><label id="mkCategoryLabel">Tipo de arma<select id="mkCategory"></select></label>'+
         '<label id="mkLeagueLabel">Liga<input id="mkLeague" maxlength="80" value="'+esc(lg)+'" placeholder="Liga do personagem"></label>'+
@@ -161,7 +161,7 @@
           maxLevel:+b.character.level,current:eq?.text,league:val('mkLeague').trim(),goal:val('mkGoal'),currency:val('mkCurrency')};
       }
       function weights(q){
-        const d={slot:q.slot,category:q.category,goal:'balanced'};
+        const d={slot:q.slot.replace(' Set 3','').replace('Ring 3','Ring 2'),category:q.category,goal:'balanced'};
         return M.hints(q.chosen,shopWeightDefaults(b,d),b.playerStats,q.goal);
       }
       let seq=0,ctl;
@@ -184,19 +184,21 @@
           $('mkSetLabel').hidden=!sets.length;
           $('mkSet').innerHTML=opts([['','Conforme o XML'],...sets.map((label,i)=>[i+1,label])],'');
         }
-        const saved=q.mode==='saved';
+        const saved=q.mode==='saved',guided=q.mode==='guided';
+        $('mkSearch').textContent=guided?'Preparar busca de raros':'Pesquisar e simular';
         $('mkFileLabel').hidden=q.mode!=='file';
         $('mkLeagueLabel').hidden=$('mkCapLabel').hidden=saved;
-        $('mkGoal').querySelector('option[value=value]').disabled=saved;
-        if(saved&&q.goal==='value')$('mkGoal').value='balanced';
+        $('mkGoal').querySelector('option[value=value]').disabled=saved||guided;
+        if((saved||guided)&&q.goal==='value')q.goal=$('mkGoal').value='balanced';
         $('mkMechanics').textContent=['Grupo '+s.id,'Gema '+s.gem.level+' / '+s.gem.quality+'%',...s.tags.map(k=>labels[k]).filter(Boolean)].join(' · ');
         $('mkReason').textContent=(info.estimated?'O XML indica '+(info.declared?.name||'um grupo indisponível')+'. Sugestão pelas gemas ativas: '+info.pick.name+'. ':'')+
           (s.supports.length?'Suportes: '+s.supports.join(', ')+'.':'');
         $('mkExplain').textContent=({unique:'Cada preço é uma estimativa da liga. A simulação usa os valores padrão de um único no PoB2. Não há oferta ou vendedor confirmado.',
+          guided:'O PoB2 estima o valor dos atributos para a sua build. Você abre a pesquisa pronta no site oficial. Os anúncios ficam no Trade, que pode exigir login para usar pesos.',
           saved:'Compara equipamentos compatíveis das versões salvas, sem cotação ou oferta.',
           file:'Arquivo de intercâmbio local, sem verificação do vendedor. O Lab não lê cookies nem coleta anúncios do site.',
           feed:'Ofertas recentes da fonte conectada. Confira disponibilidade e valores antes de negociar.'})[q.mode];
-        $('mkHints').textContent=weights(q).map(x=>x.label).join(' · ')||'Filtro por tipo, nível e orçamento.';
+        $('mkHints').textContent=weights(q).map(x=>SHOP_AFFIX_MAP[x.id]?.pt||x.label).join(' · ')||'Filtro por tipo, nível e orçamento.';
         if(q.category&&q.league&&!saved){
           try{
             const cap=val('mkCap').trim()?M.amount(val('mkCap')):null;
@@ -265,16 +267,16 @@
               const file=$('mkFile').files[0];
               if(!file||file.size>1100000)throw Error('Escolha um arquivo de ofertas de até 1,1 MB.');
               const feed=JSON.parse(await file.text());
-              if(Array.isArray(feed?.listings)&&feed.listings.some(x=>x?.price?.currency!==q.currency)){
+              if(M.needsRates(feed,q.currency)){
                 try{fx=await request(url,signal)}catch{warn.push('Sem câmbio. Apenas preços na moeda selecionada são aceitos.')}
               }
               batch=M.normalizeFeed(feed,q,fx,null);
             }else{
               const {slot,category,league,maxLevel,currency,cap,treeVersion}=q;
-              let hints=weights(q);
+              let hints=weights(q),measured=false;
               if(q.current&&hints.length){
                 status('Medindo o efeito de cada modificador no PoB2…');
-                const mods=shopWeightDefaults(b,{slot,category,goal:'balanced'});
+                const mods=shopWeightDefaults(b,{slot:slot.replace(' Set 3','').replace('Ring 3','Ring 2'),category,goal:'balanced'});
                 const probes=hints.map(h=>mods.find(m=>m.id===h.id)).map(({id,line,value})=>({id,line,value}));
                 const trial=await request('/api/calculate',signal,{...body,market:{slot,probes}});
                 verify(trial);
@@ -283,8 +285,20 @@
                   const benefit=M.score(trial.market.baseline,p.output,q.goal);
                   return benefit>0?[{id:p.id,weight:Math.min(10000,Math.max(.001,Math.round(benefit/probes[i].value*10000)/1000))}]:[];
                 });
-                if(calibrated.length)hints=calibrated;
+                if(calibrated.length){hints=calibrated;measured=true}
                 else warn.push('Sem pesos positivos mensuráveis. Busca orientada pelas gemas e defesas.');
+              }
+              if(q.mode==='guided'){
+                const query=shopQuery({...shopNew(b,slot),category,league,price:cap??'',currency,maxLevel,rarity:'rare',weighted:true,weights:hints});
+                const link=await shopUrl(league,query);
+                if(!valid()||signal.aborted)return status('Consulta cancelada.');
+                status(measured?'Pesos calculados pelo PoB2 para '+q.chosen.name:
+                  hints.length?'Pesos sugeridos pelas gemas e defesas.':'Pesquisa por categoria, nível e preço.');
+                const list=hints.sort((a,b)=>b.weight-a.weight).map(x=>'<li>'+esc(SHOP_AFFIX_MAP[x.id]?.pt||x.id)+' · '+money(x.weight)+'</li>').join('');
+                area.innerHTML='<article class="mk-card">'+official(link,'Abrir busca de raros no Trade')+
+                  (list?'<small>Pesos por unidade de atributo. O efeito da combinação depende do item completo.</small><ol>'+list+'</ol>':'')+
+                  '<small>Esta busca não importa ofertas. Se o Trade recusar os pesos, use a pesquisa simples acima.</small></article>';
+                return;
               }
               status('Consultando o provedor de ofertas…');
               batch=await request('/api/listings',signal,{slot,category,league,maxLevel,currency,cap,treeVersion,
