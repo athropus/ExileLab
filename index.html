@@ -671,13 +671,19 @@ function shopNormalize(s){return String(s).normalize('NFD').replace(/[\u0300-\u0
 const SHOP_MOBILE_BASES={
  'cajado dos sonhos':{name:'Dreaming Quarterstaff',implicit:'50% increased Broken Stance Magnitude',cls:'Quarterstaves'},
  'dreaming quarterstaff':{name:'Dreaming Quarterstaff',implicit:'50% increased Broken Stance Magnitude',cls:'Quarterstaves'},
- 'smooth quarterstaff':{name:'Smooth Quarterstaff',implicit:'50% increased Broken Stance Magnitude',cls:'Quarterstaves'}
+ 'smooth quarterstaff':{name:'Smooth Quarterstaff',implicit:'50% increased Broken Stance Magnitude',cls:'Quarterstaves'},
+ 'bastao de bolting':{name:'Bolting Quarterstaff',implicit:null,cls:'Quarterstaves'},
+ 'bolting quarterstaff':{name:'Bolting Quarterstaff',implicit:null,cls:'Quarterstaves'},
+ 'cajado de bolting':{name:'Bolting Quarterstaff',implicit:null,cls:'Quarterstaves'}
 };
 function shopMobileMod(line){
  const original=line.trim(),s=shopNormalize(original).replace(/[.,](?=\d+%)/g,'.').replace(/\.$/,'');
  const n='(\\d+(?:[.,]\\d+)?)';
  const rules=[
   ['^adiciona(?: de)? '+n+' a '+n+' (?:de )?dano(?:s)? (?:de )?(frio|gelo|eletrico|raio|fogo|fisico|caos)$',m=>'Adds '+m[1]+' to '+m[2]+' '+({frio:'Cold',gelo:'Cold',eletrico:'Lightning',raio:'Lightning',fogo:'Fire',fisico:'Physical',caos:'Chaos'})[m[3]]+' Damage'],
+  ['^aumenta o dano de (fogo|frio|gelo|raio|eletrico|fisico|caos) em '+n+' a '+n+'$',m=>'Adds '+m[2]+' to '+m[3]+' '+({frio:'Cold',gelo:'Cold',eletrico:'Lightning',raio:'Lightning',fogo:'Fire',fisico:'Physical',caos:'Chaos'})[m[1]]+' Damage'],
+  ['^ganhe '+n+' de (vida|mana) por inimigo morto$',m=>'Gain '+m[1]+' '+(m[2]==='vida'?'Life':'Mana')+' per Enemy Killed'],
+  ['^'+n+'% de chance de gerar um combo adicional ao acertar um golpe$',m=>m[1]+'% chance to build an additional Combo on Hit'],
   ['^aumento de '+n+'% no dano fisico$',m=>m[1]+'% increased Physical Damage'],
   ['^aumento de '+n+'% no dano elemental com ataques$',m=>m[1]+'% increased Elemental Damage with Attacks'],
   ['^aumento de '+n+'% na magnitude da postura quebrada$',m=>m[1]+'% increased Broken Stance Magnitude'],
@@ -692,7 +698,7 @@ function shopMobileMod(line){
  ];
  for(const [rx,fn] of rules){const m=s.match(new RegExp(rx,'i'));if(m)return fn(m)}
  // Only recognize known English forms; never silently remove unrecognized lines.
- if(/^(?:Adds \d+(?:\.\d+)? to \d+(?:\.\d+)? (?:Physical|Cold|Lightning|Fire|Chaos) Damage|\d+(?:\.\d+)?% increased (?:Physical Damage|Elemental Damage with Attacks|Critical Hit Chance|Attack Speed|Broken Stance Magnitude)|Bonded: \d+(?:\.\d+)?% increased effect of Fully Broken Armour|\d+(?:\.\d+)?% reduced Attribute Requirements|Leeches \d+(?:\.\d+)?% of Physical Damage as (?:Life|Mana))$/i.test(original))return original;
+ if(/^(?:Adds \d+(?:\.\d+)? to \d+(?:\.\d+)? (?:Physical|Cold|Lightning|Fire|Chaos) Damage|\d+(?:\.\d+)?% increased (?:Physical Damage|Elemental Damage with Attacks|Critical Hit Chance|Attack Speed|Broken Stance Magnitude)|Bonded: \d+(?:\.\d+)?% increased effect of Fully Broken Armour|\d+(?:\.\d+)?% reduced Attribute Requirements|Leeches \d+(?:\.\d+)?% of Physical Damage as (?:Life|Mana)|Gain \d+ (?:Life|Mana) per Enemy Killed|\d+% chance to build an additional Combo on Hit)$/i.test(original))return original;
  throw Error('Modificador ainda não reconhecido: '+original+'. Não calculamos ignorando atributos.');
 }
 function shopMobileItem(lines){
@@ -722,24 +728,27 @@ function shopMobileItem(lines){
   mods.push(shopMobileMod(line));
  }
  if(level===null||quality===null||!req||!props.some(x=>x.startsWith('Physical Damage:'))||!props.some(x=>x.startsWith('Critical Hit Chance:'))||!props.some(x=>x.startsWith('Attacks per Second:')))throw Error('O anúncio não contém todas as propriedades necessárias: qualidade, nível, requisitos, dano, crítico e velocidade.');
- const ii=mods.findIndex(x=>shopNormalize(x)===shopNormalize(base.implicit));
- if(ii<0)throw Error('O modificador implícito da base não foi encontrado. Copie o anúncio completo.');
- const rune=mods.slice(0,ii),explicit=mods.slice(ii+1);
+ const ii=base.implicit?mods.findIndex(x=>shopNormalize(x)===shopNormalize(base.implicit)):-1;
+ if(base.implicit&&ii<0)throw Error('O modificador implícito da base não foi encontrado. Copie o anúncio completo.');
+ const rune=ii<0?[]:mods.slice(0,ii),explicit=ii<0?mods:mods.slice(ii+1);
  if(rune.some(x=>!/^(?:Adds \d+ to \d+ (?:Cold|Lightning|Fire|Physical) Damage|\d+% increased Physical Damage|Bonded: \d+% increased effect of Fully Broken Armour)$/i.test(x)))throw Error('Não foi possível separar os modificadores de runa do anúncio.');
  if(explicit.some(x=>/^Bonded:/i.test(x)))throw Error('Modificador vinculado fora do grupo de runas. Copie o anúncio completo.');
  if(!rarity){if(explicit.length!==6)throw Error('Raridade ausente. Inclua Raridade: Raro, Único ou Mágico antes do nome.');rarity='Rare'}
  const warnings=['Importação de anúncio sem cabeçalhos completos: verifique raridade, origem dos afixos e runas. Simulação estimada.'];
+ if(!base.implicit&&!sockets)warnings.push('A base possui propriedades próprias; não foram inferidas runas nem adicionados bônus ocultos manualmente. A origem dos afixos do anúncio não está confirmada.');
  if(rune.length&&!sockets)warnings.push('Encaixes não informados: modificadores de runa reconhecidos pelo grupo anterior ao implícito; quantidade e identidade das runas não confirmadas.');
- const blocks=[['Item Class: '+cls,'Rarity: '+rarity,name,base.name],['Quality: +'+quality+'%',...props],[req],...(sockets?[[sockets]]:[]),['Item Level: '+level],...(rune.length?[rune.map(x=>x+' (rune)')]:[]),[base.implicit+' (implicit)'],explicit,...(corrupted?[['Corrupted']]:[])];
+ const blocks=[['Item Class: '+cls,'Rarity: '+rarity,name,base.name],['Quality: +'+quality+'%',...props],[req],...(sockets?[[sockets]]:[]),['Item Level: '+level],...(rune.length?[rune.map(x=>x+' (rune)')]:[]),...(base.implicit?[[base.implicit+' (implicit)']]:[]),explicit,...(corrupted?[['Corrupted']]:[])];
  return {normalized:blocks.filter(x=>x.length).map(x=>x.join('\n')).join('\n--------\n'),warnings};
 }
 function shopOfferFromText(raw){
  const text=String(raw||'').trim();if(!text||text.length>16000)throw Error('Cole o texto completo de um equipamento.');
- let price='',currency='',url='';const lines=[];
+ let price='',currency='',url='',footer=false;const lines=[];
  for(const rawLine of text.split(/\r?\n/)){const line=rawLine.trim();if(!line)continue;
  const m=line.match(/^(?:~(?:b\/o|price)|Price\s*:|Preço\s*:)\s*(\d+(?:[.,]\d+)?)\s+(.+)$/i);
  if(m){const cur=shopCurrencyKey(m[2]);if(!cur)throw Error('Moeda não reconhecida: '+m[2]);price=String(Number(m[1].replace(',','.')));currency=cur;continue}
  if(/^https?:\/\//i.test(line)){url=shopOfficialLink(line);continue}
+ if(/^(?:Preço Desejado|Asking Price)\s*:/i.test(line)){footer=true;continue}
+ if(footer){const fm=line.match(/^(\d+(?:[.,]\d+)?)\s*[×x]\s*(divino(?:Orbe Divino)?|divine(?: Divine Orb)?|exaltado(?:Orbe Exaltado)?|exalted(?: Exalted Orb)?|caos(?:Orbe do Caos)?|chaos(?: Chaos Orb)?)$/i);if(fm){const amount=Number(fm[1].replace(',','.')),cur=shopCurrencyKey(fm[2].replace(/(?:Orbe Divino|Orbe Exaltado|Orbe do Caos| Divine Orb| Exalted Orb| Chaos Orb)$/i,''));if(price&&(Number(price)!==amount||currency!==cur))throw Error('Preços diferentes no mesmo anúncio. Confira o valor.');price=String(amount);currency=cur;continue}if(/^(?:Taxa|Fee)\s*:\s*[\d.,]+$/i.test(line)||/^[^\s#]+#\d+\s+(?:talvez\s+)?(?:h[aá]|about)\s+\d+\s+.+$/i.test(line))continue}
  if(/^(?:DPS(?:\s+(?:F[ií]sico|Elemental|Physical))?|Physical DPS|Elemental DPS)\s*:?\s*[\d.,]+$/i.test(line))continue;
  lines.push(line);
  }
