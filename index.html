@@ -157,7 +157,7 @@ dialog:has(.market-shell) .modalhead h2{font-size:25px;letter-spacing:-.03em}
 .trade-comparison h4{margin:0 0 9px;color:#dfc394;font-size:13px;font-weight:700}.trade-data-row{display:grid;grid-template-columns:minmax(85px,1.4fr) repeat(3,minmax(0,1fr));align-items:center;gap:5px;padding:7px 0;border-bottom:1px solid #2d363e;font-size:12px}.trade-data-row:last-child{border-bottom:none}.trade-data-row>span:first-child{overflow-wrap:anywhere;color:#c6cbd0}.trade-data-row>*:not(:first-child){text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.trade-data-head{font-size:10px;color:#9aa8b3;padding:0 0 5px}.trade-raw .trade-data-row{grid-template-columns:1.4fr 1fr 1fr}.trade-raw small{display:block;margin-bottom:10px;color:#aab6c2}.trade-explain{background:#272520;border-color:#76623d}.trade-comparison ul{padding-left:17px;margin:5px 0 0}.trade-comparison li+li{margin-top:5px}.trade-alerts summary,.trade-details summary{cursor:pointer;font-weight:700;color:#e4c69b}.trade-alerts{background:#30281e;border-color:#80653d}.trade-comparison pre{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto;color:#bfcbd5}
 dialog:has(.market-shell){background:linear-gradient(140deg,#1c232a,#111920)!important;border-color:#8b744b!important}.market-shell .market-control,.market-shell .market-mod-section{border-color:#665a45;background:linear-gradient(145deg,#202a31,#151e27)}.market-shell .market-tabbar{border-color:#65583f}.market-shell .market-tabbar button.active{color:#f0d7a1;border-color:#ac8d56;background:#423929}.market-shell .market-rank-card{border-color:#786446;background:#151d25}.market-shell .market-rank-price b{color:#ebc786}.market-shell .trade-comparison{margin-top:13px}
 @media(max-width:420px){.trade-meter,.trade-metric-group,.trade-explain,.trade-alerts,.trade-details{padding:10px 8px}.trade-data-row{font-size:11px;gap:4px;grid-template-columns:minmax(70px,1.3fr) repeat(3,minmax(0,1fr))}.trade-item-card strong{font-size:14px}.trade-item-card .i-item-art{height:64px}}
-</style><link rel="stylesheet" href="/workspace.css">
+.trade-field-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 10px}.trade-field-actions button{min-height:40px;padding:8px 10px;font-size:13px;background:#202b34;border:1px solid #53606c;color:#d7e2eb}.trade-field-actions button:last-child{background:#242222;border-color:#695847;color:#e0c7b0}</style><link rel="stylesheet" href="/workspace.css">
 <link rel="stylesheet" href="/battle.css"></head><body><header><div class="brand"><span class="brand-mark" aria-hidden="true">ϟ</span><div><b>EXILELAB</b><small>Path of Exile 2 · Laboratório</small></div></div><button class="iconbtn" id="settings" aria-label="Menu e configurações">⚙</button></header><main><section class="hero"><h1>Laboratório de builds</h1></section><section id="home"></section><nav id="tabs" aria-label="Abas"></nav><section id="content"></section><footer>ExileLab · v0.9.1 · Dados locais · <button class="quiet" id="about">Sobre o projeto</button></footer></main><dialog id="modal" aria-labelledby="modalTitle"><div class="modalhead"><div><div id="modalKicker" class="eyebrow"></div><h2 id="modalTitle"></h2></div><button id="closeModal" aria-label="Fechar">×</button></div><div id="modalBody" class="modalbody"></div><div id="modalError" class="modalerror" role="alert"></div></dialog><div id="msg" role="status" hidden></div><script>'use strict';const $=id=>document.getElementById(id),clone=x=>JSON.parse(JSON.stringify(x)),fmt=x=>x==null||x===''?'—':typeof x==='number'?x.toLocaleString('pt-BR',{maximumFractionDigits:2}):String(x),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const keys=['actual','experiment','goal'],names={actual:'Atual',experiment:'Experimental',goal:'Objetivo'},schema='exilelab/0.1';let state={actual:null,experiment:null,goal:null,notes:'',tests:[],progress:[],weapon:{a:[0,0,0,0,1],b:[0,0,0,0,1]}};try{const s=JSON.parse(localStorage.getItem('exilelab-v01')||'null');if(s)state={...state,...s}}catch{}let tab='Visão geral',selected='actual';function save(){try{localStorage.setItem('exilelab-v01',JSON.stringify(state));return true}catch{message('Armazenamento local indisponível ou cheio. Exporte o JSON para guardar os dados.',true);return false}}function message(t,b=false){let el=$('msg');el.textContent=t;el.className='toast '+(b?'error':'good');el.hidden=false;clearTimeout(message.timer);message.timer=setTimeout(()=>el.hidden=true,6000)}
 const children=(n,t)=>n?Array.from(n.children).filter(x=>!t||x.tagName===t):[],one=(n,t)=>children(n,t)[0],attrs=n=>n?Object.fromEntries(Array.from(n.attributes).map(a=>[a.name,a.value])):{},raw=n=>n?new XMLSerializer().serializeToString(n):null,active=(section,tag,id)=>{let a=children(section,tag);return a.find(n=>n.getAttribute('id')===id)||a[0]};function parseXML(xml){if(/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error('XML com DTD não permitido.');const doc=new DOMParser().parseFromString(xml,'application/xml');if(doc.querySelector('parsererror'))throw Error('XML inválido.');const root=doc.documentElement;if(root.tagName!=='PathOfBuilding2')throw Error('Formato não reconhecido como PoB2 (PathOfBuilding2).');const build=one(root,'Build'),items=one(root,'Items'),skills=one(root,'Skills'),tree=one(root,'Tree'),config=one(root,'Config');if(!build)throw Error('Arquivo sem seção Build.');const itemSet=active(items,'ItemSet',items?.getAttribute('activeItemSet')),skillSet=active(skills,'SkillSet',skills?.getAttribute('activeSkillSet'));let specs=children(tree,'Spec');let spec=specs[Math.max(0,Number(tree?.getAttribute('activeSpec')||1)-1)]||specs[0];const itemList=children(items,'Item').map(n=>({id:n.getAttribute('id'),text:n.textContent.trim(),attributes:attrs(n),raw:raw(n)}));const slots=children(itemSet||items,'Slot').filter(n=>n.getAttribute('itemId')&&n.getAttribute('itemId')!=='0').map(n=>({slot:n.getAttribute('name'),itemId:n.getAttribute('itemId'),text:itemList.find(i=>i.id===n.getAttribute('itemId'))?.text||'',attributes:attrs(n)}));const groups=children(skillSet||skills,'Skill').map(n=>({attributes:attrs(n),gems:children(n,'Gem').map(g=>attrs(g))}));const playerStats=Object.fromEntries(children(build,'PlayerStat').map(n=>[n.getAttribute('stat'),n.getAttribute('value')]));return {source:'PoB2',importedAt:new Date().toISOString(),character:attrs(build),playerStats,statsStatus:'snapshot',equipment:slots,itemList,skills:groups,passives:{attributes:attrs(spec),nodes:(spec?.getAttribute('nodes')||'').split(',').filter(Boolean),specs:specs.map(raw)},sets:{item:attrs(itemSet),skill:attrs(skillSet)},configuration:raw(config),notes:one(root,'Notes')?.textContent||'',originalXML:xml,edits:[]}}
 async function decode(input){let s=input.trim().replace(/^\uFEFF/,'');if(!s)throw Error('Cole um código ou escolha um arquivo.');if(s.length>80e6)throw Error('Arquivo grande demais.');if(s.startsWith('<'))return parseXML(s);if(s.startsWith('{')){let j=JSON.parse(s);if(j.schema!==schema)throw Error('JSON não é do ExileLab v0.1.');if(j.state){for(const k of keys)if(j.state[k]&&(!j.state[k].originalXML||typeof j.state[k].originalXML!=='string'))throw Error('Build JSON sem XML original.');return {restore:j.state,diagnostics:j.diagnostics}}throw Error('JSON incompleto.')}if(/^https?:/i.test(s))throw Error('Use o código bruto, não o link.');s=s.replace(/\s/g,'').replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);let bytes=Uint8Array.from(atob(s),x=>x.charCodeAt(0));if(!('DecompressionStream' in window))throw Error('Navegador sem descompressão nativa. Use XML ou Chrome atualizado.');const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();let chunks=[],total=0;while(true){const {value,done}=await reader.read();if(done)break;total+=value.length;if(total>24e6){await reader.cancel();throw Error('XML descompactado grande demais.')}chunks.push(value)}return parseXML(await new Blob(chunks).text())}
@@ -679,7 +679,11 @@ function shopCurrencyKey(v){return ({ex:'exalted',exalted:'exalted','exalted orb
 // PT-BR / English mobile Trade text. Only convert supported bases and recognized lines.
 // Preserve the raw listing and flag inferred rarity/augment classification.
 function shopNormalize(s){return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()}
+const SHOP_SKULL_BASE={name:'Skullcrusher Quarterstaff',implicitPattern:/^(?:[2-4]\d|50)% chance to Daze on Hit$/i,cls:'Quarterstaves',basePhysical:[57,118]};
 const SHOP_MOBILE_BASES={
+ 'bastao quebra-cranios':SHOP_SKULL_BASE,
+ 'bastao tritura-cranios':SHOP_SKULL_BASE,
+ 'skullcrusher quarterstaff':SHOP_SKULL_BASE,
  'cajado dos sonhos':{name:'Dreaming Quarterstaff',implicit:'50% increased Broken Stance Magnitude',cls:'Quarterstaves'},
  'dreaming quarterstaff':{name:'Dreaming Quarterstaff',implicit:'50% increased Broken Stance Magnitude',cls:'Quarterstaves'},
  'smooth quarterstaff':{name:'Smooth Quarterstaff',implicit:'50% increased Broken Stance Magnitude',cls:'Quarterstaves'},
@@ -700,7 +704,8 @@ function shopMobileMod(line){
   ['^aumento de '+n+'% na magnitude da postura quebrada$',m=>m[1]+'% increased Broken Stance Magnitude'],
   ['^vinculado: aumenta em '+n+'% o efeito de armadura totalmente quebrada$',m=>'Bonded: '+m[1]+'% increased effect of Fully Broken Armour'],
   ['^requisitos de atributos reduzidos em '+n+'%$',m=>m[1]+'% reduced Attribute Requirements'],
-  ['^sanguessugas representam '+n+'% do dano fisico em vida$',m=>'Leeches '+m[1].replace(',','.')+'% of Physical Damage as Life'],
+  ['^sanguessugas (?:representam|causam) '+n+'% (?:do|de) dano fisico em (vida|mana)$',m=>'Leeches '+m[1].replace(',','.')+'% of Physical Damage as '+(m[2]==='vida'?'Life':'Mana')],
+  ['^\\+?'+n+' (?:para|de|a) (destreza|forca|inteligencia)$',m=>'+'+m[1]+' to '+({destreza:'Dexterity',forca:'Strength',inteligencia:'Intelligence'})[m[2]]],
   ['^sanguessugas representam '+n+'% do dano fisico em mana$',m=>'Leeches '+m[1].replace(',','.')+'% of Physical Damage as Mana'],
   ['^'+n+'% de aumento na chance de acerto critico$',m=>m[1]+'% increased Critical Hit Chance'],
   ['^aumento de '+n+'% na chance de acerto critico$',m=>m[1]+'% increased Critical Hit Chance'],
@@ -712,8 +717,8 @@ function shopMobileMod(line){
  if(/^(?:Adds \d+(?:\.\d+)? to \d+(?:\.\d+)? (?:Physical|Cold|Lightning|Fire|Chaos) Damage|\d+(?:\.\d+)?% increased (?:Physical Damage|Elemental Damage with Attacks|Critical Hit Chance|Attack Speed|Broken Stance Magnitude)|Bonded: \d+(?:\.\d+)?% increased effect of Fully Broken Armour|\d+(?:\.\d+)?% reduced Attribute Requirements|Leeches \d+(?:\.\d+)?% of Physical Damage as (?:Life|Mana)|Gain \d+ (?:Life|Mana) per Enemy Killed|\d+% chance to build an additional Combo on Hit)$/i.test(original))return original;
  throw Error('Modificador ainda não reconhecido: '+original+'. Não calculamos ignorando atributos.');
 }
-function shopMobileItem(lines){
- let rarity='',cls='',name='',base=null,bi=-1,quality=null,level=null,req='',corrupted=false,props=[],mods=[],sockets='',started=false;
+function shopMobileItem(lines,physicalDps=null){
+ let rarity='',cls='',name='',base=null,bi=-1,quality=null,level=null,req='',corrupted=false,props=[],mods=[],sockets='',started=false,qualityInferred=false;
  for(let i=0;i<lines.length;i++){
   const line=lines[i],s=shopNormalize(line);
   const m=line.match(/^(?:Rarity|Raridade)\s*:\s*(.+)$/i);
@@ -733,39 +738,52 @@ function shopMobileItem(lines){
   if((m=s.match(/^(?:dano elemental|elemental damage)\s*:\s*([\d,\s\-–]+)$/))){props.push('Elemental Damage: '+m[1].replace(/–/g,'-'));continue}
   if((m=s.match(/^(?:chance de acerto critico|critical hit chance)\s*:\s*(\d+(?:[.,]\d+)?)%$/))){props.push('Critical Hit Chance: '+m[1].replace(',','.')+'%');continue}
   if((m=s.match(/^(?:ataques por segundo|attacks per second)\s*:\s*(\d+(?:[.,]\d+)?)$/))){props.push('Attacks per Second: '+m[1].replace(',','.'));continue}
-  if((m=s.match(/^(?:solicitar|requer|requires|requisitos)\s*:\s*(?:nivel|level)\s+(\d+)(.*)$/))){let tail=m[2].replace(/\s*,\s*/g,', ').replace(/\s+$/, '').replace(/\b(dex|des|int|str|for)\b/gi,v=>({dex:'Dex',des:'Dex',int:'Int',str:'Str',for:'Str'})[v.toLowerCase()]);if(tail&&!/^(?:, \d+ (?:Dex|Str|Int))*$/.test(tail))throw Error('Requisitos não reconhecidos: '+line);req='Requires: Level '+m[1]+tail;continue}
+  if((m=s.match(/^(?:solicitar|requer|requires|requisitos)\s*:\s*(?:nivel|level)\s+(\d+)(.*)$/))){let tail=m[2].replace(/\s*,\s*/g,', ').replace(/\s+$/, '').replace(/\b(?:de\s+)?(destreza|inteligencia|forca|dex|des|int|str|for)\b/gi,(_,v)=>({destreza:'Dex',inteligencia:'Int',forca:'Str',dex:'Dex',des:'Dex',int:'Int',str:'Str',for:'Str'})[v.toLowerCase()]);if(tail&&!/^(?:, \d+ (?:Dex|Str|Int))*$/.test(tail))throw Error('Requisitos não reconhecidos: '+line);req='Requires: Level '+m[1]+tail;continue}
   if((m=s.match(/^(?:sockets|encaixes)\s*:\s*(.*)$/))){if(!/^[s\s-]+$/i.test(m[1]))throw Error('Formato de encaixes não reconhecido.');sockets='Sockets: '+m[1].toUpperCase();continue}
   if(/^(?:corrompido|corrupted)$/.test(s)){corrupted=true;continue}
+  // Browser translations sometimes render Daze as stun or reverse "on Hit". Only map this on the verified Skullcrusher base, not on arbitrary affixes.
+  if(base===SHOP_SKULL_BASE&&(m=s.match(/^(\d+)% (?:de chance de (?:atordoar ao ser atingido|desorientar ao atingir|desorientar ao acertar|atordoar ao atingir)|chance to daze on hit)$/))&&+m[1]>=20&&+m[1]<=50){mods.push(m[1]+'% chance to Daze on Hit');continue}
   mods.push(shopMobileMod(line));
  }
+ if(quality===null&&base.basePhysical&&Number.isFinite(physicalDps)){
+  const physical=props.find(x=>x.startsWith('Physical Damage: ')),speed=props.find(x=>x.startsWith('Attacks per Second: '));
+  if(physical==='Physical Damage: '+base.basePhysical.join('-')&&speed&&!mods.some(x=>/increased Physical Damage|Adds .* Physical Damage/i.test(x))){
+   const raw=(base.basePhysical[0]+base.basePhysical[1])/2*Number(speed.split(': ')[1]),q=Math.round(100*(physicalDps/raw-1));
+   if(raw>0&&q>=0&&q<=20&&Math.abs(raw*(1+q/100)-physicalDps)<=0.02){quality=q;qualityInferred=true}
+  }
+ }
  if(level===null||quality===null||!req||!props.some(x=>x.startsWith('Physical Damage:'))||!props.some(x=>x.startsWith('Critical Hit Chance:'))||!props.some(x=>x.startsWith('Attacks per Second:')))throw Error('O anúncio não contém todas as propriedades necessárias: qualidade, nível, requisitos, dano, crítico e velocidade.');
- const ii=base.implicit?mods.findIndex(x=>shopNormalize(x)===shopNormalize(base.implicit)):-1;
- if(base.implicit&&ii<0)throw Error('O modificador implícito da base não foi encontrado. Copie o anúncio completo.');
+ const hasImplicit=!!(base.implicit||base.implicitPattern);
+ const ii=hasImplicit?mods.findIndex(x=>base.implicitPattern?base.implicitPattern.test(x):shopNormalize(x)===shopNormalize(base.implicit)):-1;
+ if(hasImplicit&&ii<0)throw Error('O modificador implícito da base não foi encontrado. Copie o anúncio completo.');
  const rune=ii<0?[]:mods.slice(0,ii),explicit=ii<0?mods:mods.slice(ii+1);
  if(rune.some(x=>!/^(?:Adds \d+ to \d+ (?:Cold|Lightning|Fire|Physical) Damage|\d+% increased Physical Damage|Bonded: \d+% increased effect of Fully Broken Armour)$/i.test(x)))throw Error('Não foi possível separar os modificadores de runa do anúncio.');
  if(explicit.some(x=>/^Bonded:/i.test(x)))throw Error('Modificador vinculado fora do grupo de runas. Copie o anúncio completo.');
  if(!rarity){if(explicit.length!==6)throw Error('Raridade ausente. Inclua Raridade: Raro, Único ou Mágico antes do nome.');rarity='Rare'}
  const warnings=['Importação de anúncio sem cabeçalhos completos: verifique raridade, origem dos afixos e runas. Simulação estimada.'];
- if(!base.implicit&&!sockets)warnings.push('A base possui propriedades próprias; não foram inferidas runas nem adicionados bônus ocultos manualmente. A origem dos afixos do anúncio não está confirmada.');
+ if(qualityInferred)warnings.push('Qualidade de +'+quality+'% estimada a partir do DPS físico informado e da base sem modificadores físicos locais. Confirme no Trade.');
+ if(!hasImplicit&&!sockets)warnings.push('A base possui propriedades próprias; não foram inferidas runas nem adicionados bônus ocultos manualmente. A origem dos afixos do anúncio não está confirmada.');
  if(rune.length&&!sockets)warnings.push('Encaixes não informados: modificadores de runa reconhecidos pelo grupo anterior ao implícito; quantidade e identidade das runas não confirmadas.');
- const blocks=[['Item Class: '+cls,'Rarity: '+rarity,name,base.name],['Quality: +'+quality+'%',...props],[req],...(sockets?[[sockets]]:[]),['Item Level: '+level],...(rune.length?[rune.map(x=>x+' (rune)')]:[]),...(base.implicit?[[base.implicit+' (implicit)']]:[]),explicit,...(corrupted?[['Corrupted']]:[])];
+ const blocks=[['Item Class: '+cls,'Rarity: '+rarity,name,base.name],['Quality: +'+quality+'%',...props],[req],...(sockets?[[sockets]]:[]),['Item Level: '+level],...(rune.length?[rune.map(x=>x+' (rune)')]:[]),...(hasImplicit?[[mods[ii]+' (implicit)']]:[]),explicit,...(corrupted?[['Corrupted']]:[])];
  return {normalized:blocks.filter(x=>x.length).map(x=>x.join('\n')).join('\n--------\n'),warnings};
 }
 function shopOfferFromText(raw){
  const text=String(raw||'').trim();if(!text||text.length>16000)throw Error('Cole o texto completo de um equipamento.');
- let price='',currency='',url='',footer=false;const lines=[];
+ let price='',currency='',url='',footer=false,physicalDps=null;const lines=[];
  for(const rawLine of text.split(/\r?\n/)){const line=rawLine.trim();if(!line)continue;
  const m=line.match(/^(?:~(?:b\/o|price)|Price\s*:|Preço\s*:)\s*(\d+(?:[.,]\d+)?)\s+(.+)$/i);
  if(m){const cur=shopCurrencyKey(m[2]);if(!cur)throw Error('Moeda não reconhecida: '+m[2]);price=String(Number(m[1].replace(',','.')));currency=cur;continue}
  if(/^https?:\/\//i.test(line)){url=shopOfficialLink(line);continue}
  if(/^(?:Preço Desejado|Asking Price)\s*:/i.test(line)){footer=true;continue}
  if(footer){const fm=line.match(/^(\d+(?:[.,]\d+)?)\s*[×x]\s*(divino(?:Orbe Divino)?|divine(?: Divine Orb)?|exaltado(?:Orbe Exaltado)?|exalted(?: Exalted Orb)?|caos(?:Orbe do Caos)?|chaos(?: Chaos Orb)?)$/i);if(fm){const amount=Number(fm[1].replace(',','.')),cur=shopCurrencyKey(fm[2].replace(/(?:Orbe Divino|Orbe Exaltado|Orbe do Caos| Divine Orb| Exalted Orb| Chaos Orb)$/i,''));if(price&&(Number(price)!==amount||currency!==cur))throw Error('Preços diferentes no mesmo anúncio. Confira o valor.');price=String(amount);currency=cur;continue}if(/^(?:Taxa|Fee)\s*:\s*[\d.,]+$/i.test(line)||/^[^\s#]+#\d+\s+(?:talvez\s+)?(?:h[aá]|about)\s+\d+\s+.+$/i.test(line))continue}
- if(/^(?:DPS(?:\s+(?:F[ií]sico|Elemental|Physical))?|Physical DPS|Elemental DPS)\s*:?\s*[\d.,]+$/i.test(line))continue;
+ const dpsPhysical=line.match(/^(?:DPS\s+(?:F[ií]sico|Physical)|Physical DPS|Dano F[ií]sico por segundo)\s*:?\s*([\d.,]+)$/i);
+ if(dpsPhysical){const v=dpsPhysical[1];physicalDps=Number(v.includes(',')?v.replace(/\./g,'').replace(',','.'):v);continue}
+ if(/^(?:DPS(?:\s+Elemental)?|Elemental DPS|Dano Elemental por Segundo)\s*:?\s*[\d.,]+$/i.test(line))continue;
  lines.push(line);
  }
  const normalized=lines.join('\n');
  if(/^\s*(?:Item Class:[^\n]*\n)?Rarity:/i.test(normalized)&&/\n--------\n/.test(normalized))return {text,normalized,price,currency,url,warnings:[]};
- const p=shopMobileItem(lines);return {text,price,currency,url,...p};
+ const p=shopMobileItem(lines,physicalDps);return {text,price,currency,url,...p};
 }
 function shopOfferBatch(raw,currency){
  if(typeof raw!=='string'||raw.length>145000)throw Error('Limite de 8 ofertas por importação.');
