@@ -6,7 +6,7 @@
  const CI=[59538,47976,14446,61403,56349];
  const FALLBACK={41372:'Energy Shield / Mana Regeneration',6715:'Energy Shield / Mana Regeneration',116:'Insightfulness',29408:'Mana Cost Efficiency',31888:'Mana Cost Efficiency',3215:'Melding'};
  const color={allocated:'#C7A45C',route:'#8BB8D2',future:'#B5A4DF',normal:'#74777b',edge:'#303238'};
- let routeChoice='endgame', treePromise, treeData, graphInstance, dockDraft={slot:'Body Armour',url:'',text:'',price:'',currency:'divine'},dockState=null,dockResult=null,dockError='',dockBusy=false;
+ let routeChoice='endgame', treePromise, treeData, graphInstance, dockDraft={slot:'Body Armour',url:'',text:'',price:'',currency:'divine',group:''},dockState=null,dockResult=null,dockError='',dockBusy=false;
  const plan=()=>ROUTES[routeChoice];
  const selectedBuild=()=>state[selected]||null;
  const planCompatible=b=>b?.character?.className==='Monk'&&b?.passives?.attributes?.treeVersion==='1_0';
@@ -236,22 +236,24 @@
   const q={status:{option:'available'},filters:{type_filters:{filters:{category:{option:'armour.chest'},rarity:{option:'rare'}}},req_filters:{filters:{lvl:{max:lev}}},equipment_filters:{filters:{es:{min:cap===1?450:750}}},trade_filters:{filters:{price:{option:'divine',max:cap}}}},stats:[{type:'and',filters:[{id:'explicit.stat_328541901',value:{min:cap===1?25:30}}]}]};
   return shopUrl('Conquerors of Wraeclast',q);
  }
- function captureDock(){if(!$('wTradeSlot'))return;for(const [key,id] of Object.entries({slot:'wTradeSlot',url:'wTradeUrl',text:'wTradeText',price:'wTradePrice',currency:'wTradeCurrency'}))dockDraft[key]=$(id).value}
+ function captureDock(){if(!$('wTradeSlot'))return;for(const [key,id] of Object.entries({slot:'wTradeSlot',url:'wTradeUrl',text:'wTradeText',price:'wTradePrice',currency:'wTradeCurrency',group:'wTradeGroup'}))if($(id))dockDraft[key]=$(id).value}
  function resultHtml(r){
   if(!r)return '';const c=r.market.candidates[0],a=r.market.baseline,o=c.output;
   if(c.error)return '<p class="notice">'+esc(c.error)+'</p>';
   const fields=[['TotalDPS','DPS'],['EnergyShield','ES'],['Mana','Mana'],['ManaRegenRecovery','Regen/s'],['ManaPerSecondCost','Custo/s'],['SpiritUnreserved','Spirit livre'],['Int','Int'],['Str','For'],['Dex','Des'],['FireResist','Fogo %'],['ColdResist','Gelo %'],['LightningResist','Raio %']];
   const warnings=[...(r.items?.[0]?.warnings||[]),...shopWarnings(r,c)];
   for(const k of ['Fire','Cold','Lightning'])if(num(o[k+'Resist'])&&o[k+'Resist']<75)warnings.push('Resistência '+({Fire:'fogo',Cold:'gelo',Lightning:'raio'})[k]+' abaixo de 75%.');
-  return '<div class="w-result"><h3>'+esc(c.name||'Item novo')+'</h3><small>'+esc(r.selectedSkill?.name||'Habilidade principal')+' · configuração do PoB original</small><table><thead><tr><th></th><th>Atual</th><th>Novo</th><th>Δ</th></tr></thead><tbody>'+fields.map(([k,l])=>{const va=shopNum(a,k),vo=shopNum(o,k),d=va===null||vo===null?null:vo-va;return '<tr><td>'+l+'</td><td>'+fmt(va)+'</td><td>'+fmt(vo)+'</td><td class="'+(!num(d)||!d?'':(k==='ManaPerSecondCost'?d<0:d>0)?'w-go':'w-bad')+'">'+fmtDelta(d)+'</td></tr>'}).join('')+'</tbody></table>'+(warnings.length?'<ul class="notice">'+warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'<p class="muted">Sem alertas detectados pelo motor; confira os requisitos no jogo.</p>')+'</div>';
+  return '<div class="w-result"><h3>'+esc(c.name||'Item novo')+'</h3><small>'+esc(r.skillSelection?.name||r.selectedSkill?.name||r.skill||'Grupo '+r.mainGroup)+' · configuração do PoB original</small><table><thead><tr><th></th><th>Atual</th><th>Novo</th><th>Δ</th></tr></thead><tbody>'+fields.map(([k,l])=>{const va=shopNum(a,k),vo=shopNum(o,k),d=va===null||vo===null?null:vo-va;return '<tr><td>'+l+'</td><td>'+fmt(va)+'</td><td>'+fmt(vo)+'</td><td class="'+(!num(d)||!d?'':(k==='ManaPerSecondCost'?d<0:d>0)?'w-go':'w-bad')+'">'+fmtDelta(d)+'</td></tr>'}).join('')+'</tbody></table>'+(warnings.length?'<ul class="notice">'+warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'<p class="muted">Sem alertas detectados pelo motor; confira os requisitos no jogo.</p>')+'</div>';
  }
  function dockRender(b){
   const el=$('wTrade');if(!el)return;
   const current=b?.equipment?.find(i=>i.slot===dockDraft.slot),rows=shopRows(b);
   if(!rows.some(r=>r[0]===dockDraft.slot))dockDraft.slot='Body Armour';
+  const groups=b?.skills?calcGroups(b):[];if(!groups.some(g=>String(g.id)===String(dockDraft.group)))dockDraft.group=String(groups.find(g=>/ice strike|golpe de gelo|ataque de gelo/i.test(g.name))?.id||groups.find(g=>g.id===+b?.character?.mainSocketGroup)?.id||groups[0]?.id||'');
   el.innerHTML='<div class="panel"><div class="row space"><h2>Trade rápido</h2><button id="wAdvanced" class="quiet w-compact">Avançado</button></div>'+
    '<label>Equipamento<select id="wTradeSlot">'+shopOptions(rows.map(x=>x.slice(0,2)),dockDraft.slot)+'</select></label>'+
    (current?'<small>Equipado: <b>'+esc(itemName(current))+'</b></small>':'')+
+   (groups.length?'<label>Habilidade para comparar<select id="wTradeGroup">'+shopOptions(groups.map(g=>[String(g.id),g.name]),dockDraft.group)+'</select></label><small>Selecione Ice Strike para mapas ou Flicker Strike para o dano de explosão.</small>':'')+
    '<label>Link oficial<input id="wTradeUrl" type="url" placeholder="https://www.pathofexile.com/trade2/…" value="'+esc(dockDraft.url)+'"></label><button id="wOpenLink" class="w-compact">Abrir pesquisa ↗</button>'+
    '<label>Item copiado do Trade ou Overlay<textarea id="wTradeText" rows="4" placeholder="Cole o anúncio em português ou inglês">'+esc(dockDraft.text)+'</textarea></label>'+
    '<div class="row"><label style="flex:1">Preço (opcional)<input id="wTradePrice" type="number" min="0.01" step="any" value="'+esc(dockDraft.price)+'"></label><label style="flex:1">Moeda<select id="wTradeCurrency">'+shopOptions(Object.entries(SHOP_CURRENCY),dockDraft.currency)+'</select></label></div>'+
@@ -259,21 +261,22 @@
    (!shopEligible(b)?'<small>Importe um snapshot PoB2 com XML original para calcular.</small>':'')+
    '<p class="muted" style="margin:0"><small>Cole o anúncio completo, inclusive preço. O Lab aceita bases e modificadores PT-BR reconhecidos; conversões estimadas exibem alertas. Não acessamos automaticamente anúncios, sessão ou cookies do jogo.</small></p><div id="wDockOutput" aria-live="polite">'+(dockError?'<p class="notice">'+esc(dockError)+'</p>':'')+resultHtml(dockResult)+'</div></div>';
   $('wTradeSlot').onchange=()=>{captureDock();dockResult=null;dockError='';dockRender(b)};
+  if($('wTradeGroup'))$('wTradeGroup').onchange=()=>{captureDock();dockResult=null;dockError='';dockRender(b)};
   for(const id of ['wTradeUrl','wTradeText','wTradePrice','wTradeCurrency'])$(id).oninput=()=>{captureDock();if(dockResult){dockResult=null;$('wDockOutput').innerHTML=''}};
-  $('wTradeText').onchange=()=>{try{const p=shopOfferFromText($('wTradeText').value);if(p.price){$('wTradePrice').value=p.price;$('wTradeCurrency').value=p.currency;}if(p.url&&!$('wTradeUrl').value)$('wTradeUrl').value=p.url;captureDock();if(p.warnings?.length)$('wDockOutput').innerHTML='<p class="notice">'+esc(p.warnings[0])+'</p>'}catch(e){$('wDockOutput').innerHTML='<p class="notice">'+esc(e.message)+'</p>'}};
+  $('wTradeText').onchange=()=>{try{const p=shopOfferFromText($('wTradeText').value);if(p.price){$('wTradePrice').value=p.price;$('wTradeCurrency').value=p.currency;}if(p.url)$('wTradeUrl').value=p.url;captureDock();if(p.warnings?.length)$('wDockOutput').innerHTML='<p class="notice">'+esc(p.warnings[0])+'</p>'}catch(e){$('wDockOutput').innerHTML='<p class="notice">'+esc(e.message)+'</p>'}};
   $('wOpenLink').onclick=()=>{try{captureDock();const url=shopOfficialLink(dockDraft.url);if(!url)throw Error('Cole um link de pesquisa do Trade.');window.open(url,'_blank','noopener,noreferrer')}catch(e){dockError=e.message;dockRender(b)}};
   $('wAdvanced').onclick=()=>{captureDock();shopModal(dockDraft.slot)};
   $('wCompare').onclick=async()=>{
    if(dockBusy||!shopEligible(b))return;captureDock();dockError='';dockResult=null;
    let timeout,ctl;
    try{
-    const d=shopNew(b,dockDraft.slot);d.currency=dockDraft.currency;d.target='inherit';
-    const parsed=shopOfferFromText(dockDraft.text);if(parsed.currency&&!dockDraft.price){dockDraft.currency=parsed.currency;d.currency=parsed.currency;dockDraft.price=parsed.price;}if(!dockDraft.url&&parsed.url)dockDraft.url=parsed.url;const items=shopBudgetCandidates([{text:dockDraft.text,price:dockDraft.price,url:dockDraft.url}],d).included;
+    const d=shopNew(b,dockDraft.slot);d.currency=dockDraft.currency;d.target='inherit';if(dockDraft.group)d.group=+dockDraft.group;
+    const parsed=shopOfferFromText(dockDraft.text);if(parsed.currency&&!dockDraft.price){dockDraft.currency=parsed.currency;d.currency=parsed.currency;dockDraft.price=parsed.price;}if(parsed.url)dockDraft.url=parsed.url;const items=shopBudgetCandidates([{text:dockDraft.text,price:dockDraft.price,url:dockDraft.url}],d).included;
     dockBusy=true;dockRender(b);ctl=new AbortController();timeout=setTimeout(()=>ctl.abort(),55000);
     const res=await fetch('/api/calculate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({xml:b.originalXML,group:+d.group,overrides:{},market:{slot:d.slot,items:items.map(x=>x.normalized)}}),signal:ctl.signal});
     const r=await res.json();if(!res.ok)throw Error(r.error||'Falha do motor.');
     if(r.engine?.commit!==CALC_COMMIT||r.buildHash!==await hashXML(b.originalXML)||r.mainGroup!==+d.group||r.market?.slot!==d.slot||r.market.candidates?.length!==1)throw Error('Resposta não corresponde à build original.');
-    if(selectedBuild()===b&&dockDraft.slot===d.slot&&dockDraft.text.trim()===items[0].text.trim())dockResult={...r,items,priceLimit:'',currency:d.currency};
+    if(selectedBuild()===b&&dockDraft.slot===d.slot&&(!dockDraft.group||+dockDraft.group===+d.group)&&dockDraft.text.trim()===items[0].text.trim())dockResult={...r,items,priceLimit:'',currency:d.currency};
    }catch(e){if(selectedBuild()===b)dockError=e.name==='AbortError'?'Tempo de cálculo excedido. Tente novamente.':e.message}
    finally{clearTimeout(timeout);dockBusy=false;dockRender(selectedBuild())}
   };
@@ -281,7 +284,7 @@
  function workspaceLayout(){
   const b=selectedBuild(),content=$('content');if(graphInstance){graphInstance.destroy();graphInstance=null}
   if(!$('wTrade')){const shell=document.createElement('div');shell.className='workspace-shell';content.before(shell);shell.append(content);const aside=document.createElement('aside');aside.id='wTrade';aside.className='workspace-dock';shell.append(aside)}
-  if(dockState!==b){dockState=b;dockResult=null;dockError=''}if(routeBuild!==b){routeBuild=b;routeResult=null;routeNotice=''}
+  if(dockState!==b){dockState=b;dockDraft.group='';dockResult=null;dockError=''}if(routeBuild!==b){routeBuild=b;routeResult=null;routeNotice=''}
   const header=document.querySelector('header'),nav=$('tabs'),main=document.querySelector('main');header.classList.add('i-header');nav.classList.add('workspace-nav');if(nav.parentElement!==header)header.insertBefore(nav,$('settings'));
   const mark=header.querySelector('.brand-mark');mark.textContent='✦';header.querySelector('.brand b').innerHTML='EXILE<span>LAB</span>';header.querySelector('.brand small').textContent='IMPERIAL EDITION';
   const more=document.createElement('details'),summary=document.createElement('summary'),menu=document.createElement('div');summary.textContent='Mais ▾';menu.className='w-more';more.append(summary,menu);
