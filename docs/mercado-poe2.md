@@ -1,5 +1,7 @@
 # ExileLab · Mercado de equipamentos do Path of Exile 2
 
+**Atualização para Android** · [Aplicativo de prévia, instalação, permissões e testes](android-mercado.md). A seção 7, item 6 dos termos da GGG exige autorização prévia por escrito para enquadrar conteúdo do site. A integração usa abas do navegador e compartilhamento voluntário de links de pesquisa.
+
 **Relatório de engenharia • 27 de dezembro de 2026 • Prévia em `feat/mercado-pob2`**
 Base da auditoria em [78c344c](https://github.com/athropus/ExileLab/tree/78c344cf9dab092c679224c7e0e3b25e0f89ba3b). Produção preservada. As conclusões valem para as revisões, regras e respostas consultadas nesta data.
 
