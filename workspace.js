@@ -340,6 +340,7 @@
    '<label>Item copiado do Trade ou Overlay<textarea id="wTradeText" rows="4" placeholder="Cole o anúncio em português ou inglês">'+esc(dockDraft.text)+'</textarea></label><div class="trade-field-actions"><button type="button" id="wPasteText">Colar item</button><button type="button" id="wClearText">Limpar item</button></div>'+
    '<div class="row"><label style="flex:1">Preço (opcional)<input id="wTradePrice" type="number" min="0.01" step="any" value="'+esc(dockDraft.price)+'"></label><label style="flex:1">Moeda<select id="wTradeCurrency">'+shopOptions(Object.entries(SHOP_CURRENCY),dockDraft.currency)+'</select></label></div>'+
    '<button id="wCompare" class="primary wide" '+(!shopEligible(b)||dockBusy?'disabled':'')+'>'+(dockBusy?'Calculando…':'Comparar com equipado')+'</button>'+
+   '<button id="wBatchOffers" class="wide" '+(!shopEligible(b)||dockBusy?'disabled':'')+'>Importar lista e classificar ofertas</button>'+
    (!shopEligible(b)?'<small>Importe um snapshot PoB2 com XML original para calcular.</small>':'')+
    '<p class="muted" style="margin:0"><small>Cole o anúncio completo, inclusive preço. O Lab aceita bases e modificadores PT-BR reconhecidos; conversões estimadas exibem alertas. Não acessamos automaticamente anúncios, sessão ou cookies do jogo.</small></p><div id="wDockOutput" aria-live="polite">'+(dockError?'<p class="notice">'+esc(dockError)+'</p>':'')+resultHtml(dockResult)+'</div></div>';
   bindArt(el);
@@ -369,6 +370,7 @@
   $('wPasteText').onclick=()=>pasteField('wTradeText');$('wClearText').onclick=()=>clearField('wTradeText');
   $('wOpenLink').onclick=()=>{try{captureDock();const url=shopOfficialLink(dockDraft.url);if(!url)throw Error('Cole um link de pesquisa do Trade.');window.open(url,'_blank','noopener,noreferrer')}catch(e){dockError=e.message;dockRender(b)}};
   $('wAdvanced').onclick=()=>{captureDock();shopModal(dockDraft.slot)};
+  $('wBatchOffers').onclick=()=>{captureDock();if(!shopEligible(b)||dockBusy)return;if(!shopDraft||shopDraft.build!==b)shopDraft=shopNew(b,dockDraft.slot);else if(shopDraft.slot!==dockDraft.slot)shopSlotChange(shopDraft,dockDraft.slot);shopDraft.currency=dockDraft.currency;shopDraft.target='inherit';if(dockDraft.group)shopDraft.group=+dockDraft.group;if(dockDraft.url){try{shopDraft.url=shopOfficialLink(dockDraft.url)}catch{}}shopOpenBatch()};
   $('wCompare').onclick=async()=>{
    if(dockBusy||!shopEligible(b))return;captureDock();dockError='';dockResult=null;
    let timeout,ctl;
