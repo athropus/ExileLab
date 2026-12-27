@@ -128,7 +128,7 @@
   const label=slots.find(s=>s[0]===slot)?.[1]||slot,art=artFor(item,spec),name=spec?.name|| (item?itemName(item):'Sem equipamento');
   showModal(name,label+(spec?' · alvo planejado':' · equipamento importado'),(item&&!spec?'':'<div class="i-item-detail">'+itemImg(art,name,slots.find(s=>s[0]===slot)?.[3]||'◇')+'<div><h3>'+esc(name)+'</h3><small>'+esc(art?art.kind+' · '+art.name:'Arte não identificada; sem imagem fictícia')+'</small></div></div>')+(spec?'<ul class="i-target-mods">'+spec.mods.map(m=>'<li>'+esc(m)+'</li>').join('')+'</ul><p class="muted">Objetivo de compra, não anúncio nem item calculado.</p>':item?equipmentSheet(item,art,slot):'<p class="muted">Não há item nesse slot.</p>')+(shopRows(build).some(r=>r[0]===slot)?'<div class="gear-inspector-actions"><button id="iItemTrade" class="primary wide">Buscar / comparar no Trade</button>'+(slot==='Body Armour'&&spec?'<button id="iItemPreset">Filtros até 3 Divines</button>':'')+'</div>':''));
   bindArt($('modalBody'));
-  if($('iItemTrade'))$('iItemTrade').onclick=()=>{closeModal();dockDraft.slot=slot;dockResult=null;dockError='';dockRender(selectedBuild());$('wTrade').scrollIntoView({behavior:'smooth',block:'start'})};
+  if($('iItemTrade'))$('iItemTrade').onclick=()=>{if(shopEligible(build)){openExileMarket(slot);return}closeModal();dockDraft.slot=slot;dockResult=null;dockError='';dockRender(selectedBuild());$('wTrade').scrollIntoView({behavior:'smooth',block:'start'})};
   if($('iItemPreset'))$('iItemPreset').onclick=async()=>{try{dockDraft.slot=slot;dockDraft.currency='divine';dockDraft.url=await preset(5,build);dockResult=null;dockError='';closeModal();dockRender(selectedBuild());$('wTrade').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){fail(e.message)}};
  }
  function dollData(b,goal=false){
@@ -333,6 +333,7 @@
   if(!rows.some(r=>r[0]===dockDraft.slot))dockDraft.slot='Body Armour';
   const groups=b?.skills?calcGroups(b):[];if(!groups.some(g=>String(g.id)===String(dockDraft.group)))dockDraft.group=String(groups.find(g=>g.id===+b?.character?.mainSocketGroup)?.id||groups[0]?.id||'');
   el.innerHTML='<div class="panel trade-dock-panel"><div class="row space"><h2>Trade rápido</h2><button id="wAdvanced" class="quiet w-compact">Avançado</button></div>'+
+   (shopEligible(b)?'<button type="button" class="wide" id="wMarket">Pesquisar no mercado</button>':'')+
    '<label>Equipamento<select id="wTradeSlot">'+shopOptions(rows.map(x=>x.slice(0,2)),dockDraft.slot)+'</select></label>'+
    (current?'<div class="trade-equipped">'+itemImg(artFor(current),itemName(current),slots.find(s=>s[0]===dockDraft.slot)?.[3]||'◇')+'<div><small>Equipado</small><b>'+esc(itemName(current))+'</b></div></div>':'')+
    (groups.length?'<label>Habilidade para comparar<select id="wTradeGroup">'+shopOptions(groups.map(g=>[String(g.id),g.name]),dockDraft.group)+'</select></label><small>O grupo principal importado do PoB2 é selecionado por padrão; você pode trocar para outra habilidade da build.</small>':'')+
@@ -369,6 +370,7 @@
   $('wPasteUrl').onclick=()=>pasteField('wTradeUrl');$('wClearUrl').onclick=()=>clearField('wTradeUrl');
   $('wPasteText').onclick=()=>pasteField('wTradeText');$('wClearText').onclick=()=>clearField('wTradeText');
   $('wOpenLink').onclick=()=>{try{captureDock();const url=shopOfficialLink(dockDraft.url);if(!url)throw Error('Cole um link de pesquisa do Trade.');window.open(url,'_blank','noopener,noreferrer')}catch(e){dockError=e.message;dockRender(b)}};
+  if($('wMarket'))$('wMarket').onclick=()=>{captureDock();openExileMarket(dockDraft.slot)};
   $('wAdvanced').onclick=()=>{captureDock();shopModal(dockDraft.slot)};
   $('wBatchOffers').onclick=()=>{captureDock();if(!shopEligible(b)||dockBusy)return;if(!shopDraft||shopDraft.build!==b)shopDraft=shopNew(b,dockDraft.slot);else if(shopDraft.slot!==dockDraft.slot)shopSlotChange(shopDraft,dockDraft.slot);shopDraft.currency=dockDraft.currency;shopDraft.target='inherit';if(dockDraft.group)shopDraft.group=+dockDraft.group;if(dockDraft.url){try{shopDraft.url=shopOfficialLink(dockDraft.url)}catch{}}shopOpenBatch()};
   $('wCompare').onclick=async()=>{

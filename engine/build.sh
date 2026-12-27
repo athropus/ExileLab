@@ -27,7 +27,7 @@ cp -a "$work/pob/runtime/lua" "$runtime/pob/runtime/"
 (cd "$work/pob/src"; find . -type f ! -iname '*.png' ! -iname '*.jpg' ! -iname '*.webp' ! -iname '*.jpeg' ! -iname '*.dds' ! -iname '*.dds.zst' ! -iname '*.gif' ! -iname '*.psd' ! -path './Export/*' -print0 | tar --null -T - -cf -) | tar -xf - -C "$runtime/pob/src"
 cp engine/handler.cjs "$func/index.js"
 cp engine/market.lua engine/calculate.lua engine/passives.lua engine/scenario.lua "$func/"
-cp index.html passives.js workspace.js workspace.css scenario.js battle.js battle-model.js auto-battle-model.js auto-battle.js battle.css item-art.json imperial-cathedral.webp "$out/static/"
+cp index.html market-core.js market-ui.js market.css passives.js workspace.js workspace.css scenario.js battle.js battle-model.js auto-battle-model.js auto-battle.js battle.css item-art.json imperial-cathedral.webp "$out/static/"
 cp "$work/pob/LICENSE.md" "$out/static/pob-license.md"
 printf '%s\n' '{"version":3,"routes":[{"handle":"filesystem"}]}' > "$out/config.json"
 printf '%s\n' '{"runtime":"nodejs22.x","handler":"index.js","launcherType":"Nodejs","maxDuration":60,"supportsResponseStreaming":false}' > "$func/.vc-config.json"
@@ -51,9 +51,15 @@ if ! (cd "$runtime/pob/src"; CI=1 LUA_PATH='../runtime/lua/?.lua;../runtime/lua/
 fi
 grep -F 'ExileLab tree exported:' "$work/tree.log"
 EXILE_ENGINE_ROOT="$runtime" node engine/market-native.test.cjs
-for api in economy; do
+for api in economy listings; do
   endpoint="$out/functions/api/$api.func"
   mkdir -p "$endpoint"
   cp "engine/$api.cjs" "$endpoint/index.js"
+  if [[ "$api" == listings ]]; then cp engine/economy.cjs market-core.js "$endpoint/"; fi
   printf '%s\n' '{"runtime":"nodejs22.x","handler":"index.js","launcherType":"Nodejs","maxDuration":30,"supportsResponseStreaming":false}' > "$endpoint/.vc-config.json"
 done
+# Browser and dependencies live only in temporary test storage, never in the runtime.
+if [[ "${EXILE_MARKET_BROWSER_TEST:-}" == 1 || ( "${VERCEL_ENV:-}" == preview && "${VERCEL_GIT_COMMIT_REF:-}" == feat/mercado-pob2 ) ]]; then
+  npm install --no-audit --no-fund --ignore-scripts --prefix "$work/browser" playwright-core@1.49.1 @sparticuz/chromium@131.0.1
+  EXILE_ENGINE_ROOT="$runtime" NODE_PATH="$work/browser/node_modules" node engine/market-browser.test.cjs
+fi

@@ -1,0 +1,67 @@
+/* Market only. Keep the manual comparison dialog and existing tabs independent. */
+dialog:has(#mkApp) {
+  width:min(740px,calc(100% - 24px));max-height:92dvh;padding:24px;
+  background:radial-gradient(ellipse at 10% -12%,#42352555,transparent 38%),#101113;
+  border:1px solid #786343;color:#f5eee0;border-radius:13px;scrollbar-color:#6c593e #131417;
+}
+dialog:has(#mkApp) .modalhead {margin-bottom:12px}
+dialog:has(#mkApp) h2 {font:normal 30px/1.2 Georgia,serif;letter-spacing:.02em;color:#f8e4bc}
+#mkApp {font-size:14px;color:#eee7db;line-height:1.45;overflow-wrap:anywhere}
+#mkApp [hidden] {display:none!important}
+#mkApp :is(form,label,.mk-card,#mkResults) {min-width:0;display:grid;gap:12px}
+#mkApp label {font:500 13px/1.4 system-ui;gap:5px;margin:0;color:#d5cbb9;align-content:start}
+#mkApp :is(input,select,button),#wMarket {min-width:0;min-height:44px;margin:0;font-size:15px;width:100%;padding:10px 12px;background:#191b1e;color:#f6efdf;border:1px solid #46443e;border-radius:6px}
+#mkApp :is(input,select):focus-visible,#mkApp :is(button,a,summary):focus-visible {outline:2px solid #dcbd7d;outline-offset:2px}
+#mkApp #mkSearch,#wMarket {background:linear-gradient(#e6c787,#cfaa67);color:#1c160d;border:1px solid #f0dba5;font-weight:750}
+#wMarket {margin:8px 0 12px}
+#mkApp button:disabled {opacity:.56}
+#mkApp .mk-grid,#mkApp .mk-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#mkApp .mk-actions {grid-template-columns:1.5fr 1fr}
+#mkApp .mk-actions:has(#mkStop:not([hidden])) {grid-template-columns:1.5fr 1fr 1fr}
+#mkApp .mk-amount {display:grid;grid-template-columns:minmax(0,1fr) minmax(88px,.55fr);gap:6px}
+#mkApp .mk-top {display:flex;gap:6px 15px;flex-wrap:wrap;align-items:center;justify-content:space-between;border-bottom:1px solid #443a2b;padding-bottom:10px}
+#mkApp .mk-top small {color:#ccb489}
+#mkApp .mk-mark,#mkApp a,#mkApp summary,#mkApp #mkStatus {color:#e5c58b}
+#mkApp summary {cursor:pointer;min-height:36px;align-content:center}
+#mkApp .mk-equipped {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;padding:11px 14px;background:#201e1a;border-left:2px solid #c49b59}
+#mkApp .mk-equipped b {font:18px/1.25 Georgia,serif;color:#f7dfb1}
+#mkApp :is(small,.mk-reason,.mk-note) {font:400 12.5px/1.5 system-ui;color:#bfbab1;display:block;margin:0}
+#mkApp #mkMechanics {color:#edcc97}
+#mkApp :empty:is(#mkHints,#mkReason,#mkStatus,#mkOfficial,#mkResults,#mkBase) {display:none}
+#mkApp #mkHints {padding:8px 0;color:#e5ded0}
+#mkApp #mkCriteria {border-block:1px solid #363532;padding:2px 0}
+#mkApp #mkCriteria[open] {padding-bottom:10px}
+#mkApp a {text-decoration:underline;text-underline-offset:3px;display:inline-block}
+#mkApp #mkStatus {padding:14px 0 8px;font-weight:600}
+#mkApp .mk-summary {font-size:15px}
+#mkApp .mk-card {padding:14px;background:#1b1d20;border:1px solid #534937;border-radius:9px;gap:9px}
+#mkApp .mk-review {border-color:#69483f}
+#mkApp .mk-head {display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:9px}
+#mkApp .mk-head b {font:19px/1.2 Georgia,serif;color:#f4dfb7}
+#mkApp .mk-price {color:#e9c789;font-weight:650;text-align:right}
+#mkApp .mk-rank {font:17px Georgia,serif;color:#d6b575}
+#mkApp .mk-strip {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#mkApp .mk-strip div {padding:9px;background:#121316;border-radius:5px;color:#bfbab1;font-size:12px}
+#mkApp .mk-strip b {display:block;color:#f6efdf;font-size:16px}
+#mkApp .mk-up {color:#8cddb0}
+#mkApp :is(.mk-alert,.mk-down) {color:#ffab98;margin:0}
+#mkApp .mk-same {color:#a6a39f}
+#mkApp table {font-size:13px;font-variant-numeric:tabular-nums;width:100%;table-layout:fixed;border-collapse:collapse}
+#mkApp :is(th,td) {border-bottom:1px solid #363636;text-align:right;padding:6px 2px;white-space:normal}
+#mkApp tr>:first-child {width:38%;text-align:left}
+#mkApp pre {background:#101215;white-space:pre-wrap;word-break:break-word;font:12px/1.5 monospace;padding:10px;border-radius:6px;max-height:270px;overflow:auto}
+#mkApp .mk-foot {border-top:1px solid #39342f;margin-top:15px;padding-top:10px}
+@media(max-width:570px) {
+  dialog:has(#mkApp) {width:calc(100% - 12px);padding:15px;max-height:96dvh}
+  #mkApp .mk-grid {grid-template-columns:minmax(0,1fr);gap:9px}
+  #mkApp :is(select,input) {font-size:16px}
+  #mkApp .mk-strip {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #mkApp .mk-card {padding:10px}
+  #mkApp .mk-actions:has(#mkStop:not([hidden])) {grid-template-columns:1fr 1fr}
+  #mkApp .mk-actions:has(#mkStop:not([hidden])) #mkAdvanced {grid-column:span 2}
+  #mkApp .mk-actions button {padding:8px 6px;font-size:14px}
+  #mkApp table {font-size:11.5px}
+  #mkApp tr>:first-child {width:32%}
+  #mkApp .mk-head {grid-template-columns:21px minmax(0,1fr) auto;gap:6px}
+  #mkApp .mk-head b {font-size:17px}
+}

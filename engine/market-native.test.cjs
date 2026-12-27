@@ -1,5 +1,5 @@
 // Synthetic XML. No player snapshots and no market or account access.
-process.env.EXILE_SYNTHETIC_TEST='1';
+
 const assert = require('node:assert/strict');
 const {run} = require('./handler.cjs');
 const xml = '<PathOfBuilding2><Build level="90" className="Monk" targetVersion="0_1" mainSocketGroup="1" characterLevelAutoMode="false"/>'+
@@ -65,4 +65,8 @@ async function main(){
   }
   console.log('ExileLab market native passed',JSON.stringify({skill:r.skill,before:r.market.baseline.CombinedDPS,after:first.output.CombinedDPS,full:full.scenario.after.CombinedDPS,unique:u.name,weapon:w.name,elapsedMs:Date.now()-t}));
 }
-main().catch(e=>{console.error(e);process.exitCode=1});
+if(require.main===module){
+  process.env.EXILE_SYNTHETIC_TEST='1';
+  main().catch(e=>{console.error(e);process.exitCode=1});
+}
+module.exports={xml,ring,staff};
