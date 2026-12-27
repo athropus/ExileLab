@@ -56,7 +56,7 @@ local function enabledSkills(env)
   local result = {}
   for _,sk in ipairs(env.player.activeSkillList or {}) do
     local ge = sk.activeEffect and sk.activeEffect.grantedEffect
-    if ge and not sk.skillFlags.disable then result[ge.id] = ge.name end
+    if ge and not (sk.skillFlags and sk.skillFlags.disable) then result[ge.id] = ge.name end
   end
   return result
 end
@@ -101,7 +101,7 @@ function M.compare(build, m)
   local position = m.slot:gsub(" Swap$", ""):gsub(" Set 3$", "")
   for i,source in ipairs(m.items or m.models) do
     local ok,c = pcall(function()
-      assert(not before.skillFlags.disable, "A habilidade de referência está inativa.")
+      assert(before.skillFlags and not before.skillFlags.disable, "A habilidade de referência está inativa.")
       assert(not slot.weaponSet or slot.weaponSet == base.weaponSet, "Conjunto de armas inativo para esta habilidade.")
       local item = m.models and uniqueModel(source) or new("Item"):Item(source)
       assert(item.base and item.baseName, "Base não reconhecida pelo PoB2.")
@@ -111,7 +111,7 @@ function M.compare(build, m)
       assert(applied and applied.baseName == item.baseName and applied.name == item.name, "O PoB2 não equipou o item nesta posição.")
       local skill = env.player.mainSkill
       assert(env.weaponSet == base.weaponSet and skill.activeEffect.grantedEffect.id == id
-        and skill.skillPart == before.skillPart and not skill.skillFlags.disable, "Troca alterou ou desativou a habilidade.")
+        and skill.skillPart == before.skillPart and skill.skillFlags and not skill.skillFlags.disable, "Troca alterou ou desativou a habilidade.")
       local issues, active = problems(env,build.characterLevel), enabledSkills(env)
       for key,name in pairs(skills) do
         if not active[key] then issues[#issues+1]="Habilidade perdida: "..name end

@@ -51,3 +51,9 @@ if ! (cd "$runtime/pob/src"; CI=1 LUA_PATH='../runtime/lua/?.lua;../runtime/lua/
 fi
 grep -F 'ExileLab tree exported:' "$work/tree.log"
 EXILE_ENGINE_ROOT="$runtime" node engine/market-native.test.cjs
+for api in economy; do
+  endpoint="$out/functions/api/$api.func"
+  mkdir -p "$endpoint"
+  cp "engine/$api.cjs" "$endpoint/index.js"
+  printf '%s\n' '{"runtime":"nodejs22.x","handler":"index.js","launcherType":"Nodejs","maxDuration":30,"supportsResponseStreaming":false}' > "$endpoint/.vc-config.json"
+done
