@@ -702,7 +702,10 @@ function shopMobileMod(line){
   ['^aumento de '+n+'% no dano fisico$',m=>m[1]+'% increased Physical Damage'],
   ['^aumento de '+n+'% no dano elemental com ataques$',m=>m[1]+'% increased Elemental Damage with Attacks'],
   ['^aumento de '+n+'% na magnitude da postura quebrada$',m=>m[1]+'% increased Broken Stance Magnitude'],
-  ['^vinculado: aumenta em '+n+'% o efeito de armadura totalmente quebrada$',m=>'Bonded: '+m[1]+'% increased effect of Fully Broken Armour'],
+  ['^(?:vinculado|ligado): aumenta em '+n+'% o efeito de armadura totalmente quebrada$',m=>'Bonded: '+m[1]+'% increased effect of Fully Broken Armour'],
+  ['^(?:vinculado|ligado): magnitude do choque infligid[ao] aumentad[ao] em '+n+'%$',m=>'Bonded: '+m[1].replace(',','.')+'% increased Magnitude of Shock you inflict'],
+  ['^\\+?'+n+' (?:para o|ao|a[o]?) nivel de todas as habilidades de ataque$',m=>'+'+m[1]+' to Level of all Attack Skills'],
+  ['^\\+?'+n+' (?:para o|ao|a[o]?) nivel de todas as habilidades corpo a corpo$',m=>'+'+m[1]+' to Level of all Melee Skills'],
   ['^requisitos de atributos reduzidos em '+n+'%$',m=>m[1]+'% reduced Attribute Requirements'],
   ['^sanguessugas (?:representam|causam) '+n+'% (?:do|de) dano fisico em (vida|mana)$',m=>'Leeches '+m[1].replace(',','.')+'% of Physical Damage as '+(m[2]==='vida'?'Life':'Mana')],
   ['^\\+?'+n+' (?:para|de|a) (destreza|forca|inteligencia)$',m=>'+'+m[1]+' to '+({destreza:'Dexterity',forca:'Strength',inteligencia:'Intelligence'})[m[2]]],
@@ -714,11 +717,11 @@ function shopMobileMod(line){
  ];
  for(const [rx,fn] of rules){const m=s.match(new RegExp(rx,'i'));if(m)return fn(m)}
  // Only recognize known English forms; never silently remove unrecognized lines.
- if(/^(?:Adds \d+(?:\.\d+)? to \d+(?:\.\d+)? (?:Physical|Cold|Lightning|Fire|Chaos) Damage|\d+(?:\.\d+)?% increased (?:Physical Damage|Elemental Damage with Attacks|Critical Hit Chance|Attack Speed|Broken Stance Magnitude)|Bonded: \d+(?:\.\d+)?% increased effect of Fully Broken Armour|\d+(?:\.\d+)?% reduced Attribute Requirements|Leeches \d+(?:\.\d+)?% of Physical Damage as (?:Life|Mana)|Gain \d+ (?:Life|Mana) per Enemy Killed|\d+% chance to build an additional Combo on Hit)$/i.test(original))return original;
+ if(/^(?:Adds \d+(?:\.\d+)? to \d+(?:\.\d+)? (?:Physical|Cold|Lightning|Fire|Chaos) Damage|\d+(?:\.\d+)?% increased (?:Physical Damage|Elemental Damage with Attacks|Critical Hit Chance|Attack Speed|Broken Stance Magnitude)|Bonded: \d+(?:\.\d+)?% increased (?:effect of Fully Broken Armour|Magnitude of Shock you inflict)|\+\d+ to (?:Dexterity|Strength|Intelligence|Level of all (?:Attack|Melee) Skills)|\d+(?:\.\d+)?% reduced Attribute Requirements|Leeches \d+(?:\.\d+)?% of Physical Damage as (?:Life|Mana)|Gain \d+ (?:Life|Mana) per Enemy Killed|\d+% chance to build an additional Combo on Hit)$/i.test(original))return original;
  throw Error('Modificador ainda não reconhecido: '+original+'. Não calculamos ignorando atributos.');
 }
 function shopMobileItem(lines,physicalDps=null){
- let rarity='',cls='',name='',base=null,bi=-1,quality=null,level=null,req='',corrupted=false,props=[],mods=[],sockets='',started=false,qualityInferred=false;
+ let rarity='',cls='',name='',base=null,bi=-1,quality=null,level=null,req='',corrupted=false,props=[],mods=[],sockets='',started=false,qualityInferred=false,unknownMods=[];
  for(let i=0;i<lines.length;i++){
   const line=lines[i],s=shopNormalize(line);
   const m=line.match(/^(?:Rarity|Raridade)\s*:\s*(.+)$/i);
@@ -743,8 +746,9 @@ function shopMobileItem(lines,physicalDps=null){
   if(/^(?:corrompido|corrupted)$/.test(s)){corrupted=true;continue}
   // Browser translations sometimes render Daze as stun or reverse "on Hit". Only map this on the verified Skullcrusher base, not on arbitrary affixes.
   if(base===SHOP_SKULL_BASE&&(m=s.match(/^(\d+)% (?:de chance de (?:atordoar ao ser atingido|desorientar ao atingir|desorientar ao acertar|atordoar ao atingir)|chance to daze on hit)$/))&&+m[1]>=20&&+m[1]<=50){mods.push(m[1]+'% chance to Daze on Hit');continue}
-  mods.push(shopMobileMod(line));
+  try{mods.push(shopMobileMod(line))}catch(e){unknownMods.push(line)}
  }
+ if(unknownMods.length)throw Error('Modificadores ainda não reconhecidos ('+unknownMods.length+'): '+unknownMods.join(' · ')+'. Não calculamos ignorando atributos.');
  if(quality===null&&base.basePhysical&&Number.isFinite(physicalDps)){
   const physical=props.find(x=>x.startsWith('Physical Damage: ')),speed=props.find(x=>x.startsWith('Attacks per Second: '));
   if(physical==='Physical Damage: '+base.basePhysical.join('-')&&speed&&!mods.some(x=>/increased Physical Damage|Adds .* Physical Damage/i.test(x))){
@@ -756,14 +760,25 @@ function shopMobileItem(lines,physicalDps=null){
  const hasImplicit=!!(base.implicit||base.implicitPattern);
  const ii=hasImplicit?mods.findIndex(x=>base.implicitPattern?base.implicitPattern.test(x):shopNormalize(x)===shopNormalize(base.implicit)):-1;
  if(hasImplicit&&ii<0)throw Error('O modificador implícito da base não foi encontrado. Copie o anúncio completo.');
- const rune=ii<0?[]:mods.slice(0,ii),explicit=ii<0?mods:mods.slice(ii+1);
- if(rune.some(x=>!/^(?:Adds \d+ to \d+ (?:Cold|Lightning|Fire|Physical) Damage|\d+% increased Physical Damage|Bonded: \d+% increased effect of Fully Broken Armour)$/i.test(x)))throw Error('Não foi possível separar os modificadores de runa do anúncio.');
+ let rune=ii<0?[]:mods.slice(0,ii),explicit=ii<0?mods:mods.slice(ii+1),stormRunes=0;
+ // Bolting has hidden native lightning (not a visible implicit). When the leading
+ // combined modifiers uniquely match an integer number of Greater Storm Runes,
+ // separate the pair from the six actual affixes; do not add the hidden base damage.
+ if(base.name==='Bolting Quarterstaff'&&!hasImplicit&&mods.length>=2){
+  const flat=mods[0].match(/^Adds (\d+) to (\d+) Lightning Damage$/i),bond=mods[1].match(/^Bonded: (\d+)% increased Magnitude of Shock you inflict$/i);
+  const count=flat?Number(flat[1]):0;
+  if(flat&&bond&&count>=1&&count<=4&&Number(flat[2])===30*count&&Number(bond[1])===30*count&&((!rarity&&mods.length===8)||(rarity==='Rare'&&mods.length<=8&&mods.length>2))){
+   rune=mods.slice(0,2);explicit=mods.slice(2);stormRunes=count;
+  }
+ }
+ if(rune.some(x=>!/^(?:Adds \d+ to \d+ (?:Cold|Lightning|Fire|Physical) Damage|\d+% increased Physical Damage|Bonded: \d+% increased (?:effect of Fully Broken Armour|Magnitude of Shock you inflict))$/i.test(x)))throw Error('Não foi possível separar os modificadores de runa do anúncio.');
  if(explicit.some(x=>/^Bonded:/i.test(x)))throw Error('Modificador vinculado fora do grupo de runas. Copie o anúncio completo.');
  if(!rarity){if(explicit.length!==6)throw Error('Raridade ausente. Inclua Raridade: Raro, Único ou Mágico antes do nome.');rarity='Rare'}
  const warnings=['Importação de anúncio sem cabeçalhos completos: verifique raridade, origem dos afixos e runas. Simulação estimada.'];
  if(qualityInferred)warnings.push('Qualidade de +'+quality+'% estimada a partir do DPS físico informado e da base sem modificadores físicos locais. Confirme no Trade.');
- if(!hasImplicit&&!sockets)warnings.push('A base possui propriedades próprias; não foram inferidas runas nem adicionados bônus ocultos manualmente. A origem dos afixos do anúncio não está confirmada.');
- if(rune.length&&!sockets)warnings.push('Encaixes não informados: modificadores de runa reconhecidos pelo grupo anterior ao implícito; quantidade e identidade das runas não confirmadas.');
+ if(!hasImplicit&&!sockets&&!stormRunes)warnings.push('A base possui propriedades próprias; não foram inferidas runas nem adicionados bônus ocultos manualmente. A origem dos afixos do anúncio não está confirmada.');
+ if(stormRunes)warnings.push('Os valores agrupados correspondem a '+stormRunes+' '+(stormRunes===1?'Runa da Tempestade Maior':'Runas da Tempestade Maiores')+'. Efeitos importados uma única vez; quantidade e identidade inferidas, confirme os encaixes no Trade. O dano de raio nativo da base não foi adicionado manualmente.');
+ if(rune.length&&!sockets&&!stormRunes)warnings.push('Encaixes não informados: modificadores de runa reconhecidos pelo grupo anterior ao implícito; quantidade e identidade das runas não confirmadas.');
  const blocks=[['Item Class: '+cls,'Rarity: '+rarity,name,base.name],['Quality: +'+quality+'%',...props],[req],...(sockets?[[sockets]]:[]),['Item Level: '+level],...(rune.length?[rune.map(x=>x+' (rune)')]:[]),...(hasImplicit?[[mods[ii]+' (implicit)']]:[]),explicit,...(corrupted?[['Corrupted']]:[])];
  return {normalized:blocks.filter(x=>x.length).map(x=>x.join('\n')).join('\n--------\n'),warnings};
 }
