@@ -1,4 +1,5 @@
 // Synthetic XML. No player snapshots and no market or account access.
+process.env.EXILE_SYNTHETIC_TEST='1';
 const assert = require('node:assert/strict');
 const {run} = require('./handler.cjs');
 const xml = '<PathOfBuilding2><Build level="90" className="Monk" targetVersion="0_1" mainSocketGroup="1" characterLevelAutoMode="false"/>'+

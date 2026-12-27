@@ -81,7 +81,7 @@ function compactOutput(o){
 function run(payload) {
   const req = valid(payload);
   return new Promise((resolve,reject)=>{
-    const child = spawn(LUA,[path.join(__dirname,'calculate.lua')],{cwd:SRC,env:{PATH:process.env.PATH||'',CI:'1',LUA_PATH:'../runtime/lua/?.lua;../runtime/lua/?/init.lua;;',LUA_CPATH:CPATH+';;'},stdio:['pipe','pipe','pipe']});
+    const child = spawn(LUA,[path.join(__dirname,'calculate.lua')],{cwd:SRC,env:{PATH:process.env.PATH||'',CI:'1',EXILE_SYNTHETIC_TEST:process.env.EXILE_SYNTHETIC_TEST||'',LUA_PATH:'../runtime/lua/?.lua;../runtime/lua/?/init.lua;;',LUA_CPATH:CPATH+';;'},stdio:['pipe','pipe','pipe']});
     let stdout='', stderr='', done=false;
     const timer=setTimeout(()=>{child.kill('SIGKILL'); finish(Error('O motor excedeu o limite de 25 segundos.'));},25000);
     function finish(error,data){if(done)return;done=true;clearTimeout(timer);error?reject(error):resolve(data);}
@@ -93,7 +93,7 @@ function run(payload) {
     child.on('close',code=>{
       if(done)return;
       const marker='\nEXILELAB_RESULT\n';const at=stdout.lastIndexOf(marker);
-      if(code!==0||at<0){const diagnostic=stderr.match(/EXILELAB_ERROR:([A-Za-z0-9 /-]{1,100})/);return finish(Error(diagnostic?'Alteração rejeitada pelo PoB2: '+diagnostic[1]:'PoB2 não concluiu o cálculo. Verifique a versão e a habilidade selecionada.'));}
+      if(code!==0||at<0){if(process.env.EXILE_SYNTHETIC_TEST==='1')console.error(stderr.slice(-1000),stdout.slice(-500));const diagnostic=stderr.match(/EXILELAB_ERROR:([A-Za-z0-9 /-]{1,100})/);return finish(Error(diagnostic?'Alteração rejeitada pelo PoB2: '+diagnostic[1]:'PoB2 não concluiu o cálculo. Verifique a versão e a habilidade selecionada.'));}
       try{
         const data=JSON.parse(stdout.slice(at+marker.length));
         if(req.scenario&&(!data.scenario||!data.scenario.after||!data.scenario.baseline))throw Error('Resposta de cenário inválida.');

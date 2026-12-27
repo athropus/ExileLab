@@ -149,7 +149,7 @@ local function report()
   end
   local marketResult
   if request.market and request.market.audit then
-    local directory=assert(arg[0]:match("^(.*[/\\\\])"))
+    local directory=assert(arg[0]:match("^(.*[/\\])"))
     local audited=dofile(directory.."market.lua").compare(build,request.market)
     return {engineVersion=launch.versionNumber, mainGroup=group,skill=active.grantedEffect.name,
       skillSelection=selectionOf(env,skill,""), availableSkills=describeGroup(skill),
@@ -285,6 +285,7 @@ if not success then
   -- Return a small, sanitized diagnostic to the adapter, instead of publishing raw
   -- stack traces or XML. Unexpected engine errors are still treated as failure.
   local msg=tostring(result):gsub("^.-:%d+: ","")
+  if os.getenv("EXILE_SYNTHETIC_TEST")=="1" then io.stderr:write(tostring(result).."\n") end
   local allowed={"Unknown passive target","Route exceeds available points after refunds","No supported global allocation path","Equipment slot missing","Equipment slot inactive","Unknown item base","Item incompatible with selected slot","Equipment change was rejected","Unknown gem group","Generated skill groups cannot be edited","Unknown gem index","Only normal socketed gems are editable","Unknown native gem ID","Only a support may replace a support","Gem not recognized","Gem level was clamped by PoB","Gem quality was clamped by PoB","Gem replacement was rejected","Main skill changed during simulation","Active skill changed during simulation","Unknown skill group","Unknown stat set","Unknown skill part","Unknown active skill"}
   for _,prefix in ipairs(allowed) do if msg:sub(1,#prefix)==prefix then io.stderr:write("EXILELAB_ERROR:"..prefix.."\n");break end end
   os.exit(1)
