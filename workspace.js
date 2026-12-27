@@ -277,11 +277,11 @@
   const el=$('wTrade');if(!el)return;
   const current=b?.equipment?.find(i=>i.slot===dockDraft.slot),rows=shopRows(b);
   if(!rows.some(r=>r[0]===dockDraft.slot))dockDraft.slot='Body Armour';
-  const groups=b?.skills?calcGroups(b):[];if(!groups.some(g=>String(g.id)===String(dockDraft.group)))dockDraft.group=String(groups.find(g=>/ice strike|golpe de gelo|ataque de gelo/i.test(g.name))?.id||groups.find(g=>g.id===+b?.character?.mainSocketGroup)?.id||groups[0]?.id||'');
+  const groups=b?.skills?calcGroups(b):[];if(!groups.some(g=>String(g.id)===String(dockDraft.group)))dockDraft.group=String(groups.find(g=>g.id===+b?.character?.mainSocketGroup)?.id||groups[0]?.id||'');
   el.innerHTML='<div class="panel trade-dock-panel"><div class="row space"><h2>Trade rápido</h2><button id="wAdvanced" class="quiet w-compact">Avançado</button></div>'+
    '<label>Equipamento<select id="wTradeSlot">'+shopOptions(rows.map(x=>x.slice(0,2)),dockDraft.slot)+'</select></label>'+
    (current?'<div class="trade-equipped">'+itemImg(artFor(current),itemName(current),slots.find(s=>s[0]===dockDraft.slot)?.[3]||'◇')+'<div><small>Equipado</small><b>'+esc(itemName(current))+'</b></div></div>':'')+
-   (groups.length?'<label>Habilidade para comparar<select id="wTradeGroup">'+shopOptions(groups.map(g=>[String(g.id),g.name]),dockDraft.group)+'</select></label><small>Selecione Ice Strike para mapas ou Flicker Strike para o dano de explosão.</small>':'')+
+   (groups.length?'<label>Habilidade para comparar<select id="wTradeGroup">'+shopOptions(groups.map(g=>[String(g.id),g.name]),dockDraft.group)+'</select></label><small>O grupo principal importado do PoB2 é selecionado por padrão; você pode trocar para outra habilidade da build.</small>':'')+
    '<label>Link oficial<input id="wTradeUrl" type="url" placeholder="https://www.pathofexile.com/trade2/…" value="'+esc(dockDraft.url)+'"></label><button id="wOpenLink" class="w-compact">Abrir pesquisa ↗</button>'+
    '<label>Item copiado do Trade ou Overlay<textarea id="wTradeText" rows="4" placeholder="Cole o anúncio em português ou inglês">'+esc(dockDraft.text)+'</textarea></label>'+
    '<div class="row"><label style="flex:1">Preço (opcional)<input id="wTradePrice" type="number" min="0.01" step="any" value="'+esc(dockDraft.price)+'"></label><label style="flex:1">Moeda<select id="wTradeCurrency">'+shopOptions(Object.entries(SHOP_CURRENCY),dockDraft.currency)+'</select></label></div>'+
