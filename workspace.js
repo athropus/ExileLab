@@ -241,7 +241,7 @@
   if(!r)return '';const c=r.market.candidates[0],a=r.market.baseline,o=c.output;
   if(c.error)return '<p class="notice">'+esc(c.error)+'</p>';
   const fields=[['TotalDPS','DPS'],['EnergyShield','ES'],['Mana','Mana'],['ManaRegenRecovery','Regen/s'],['ManaPerSecondCost','Custo/s'],['SpiritUnreserved','Spirit livre'],['Int','Int'],['Str','For'],['Dex','Des'],['FireResist','Fogo %'],['ColdResist','Gelo %'],['LightningResist','Raio %']];
-  const warnings=shopWarnings(r,c);
+  const warnings=[...(r.items?.[0]?.warnings||[]),...shopWarnings(r,c)];
   for(const k of ['Fire','Cold','Lightning'])if(num(o[k+'Resist'])&&o[k+'Resist']<75)warnings.push('Resistência '+({Fire:'fogo',Cold:'gelo',Lightning:'raio'})[k]+' abaixo de 75%.');
   return '<div class="w-result"><h3>'+esc(c.name||'Item novo')+'</h3><small>'+esc(r.selectedSkill?.name||'Habilidade principal')+' · configuração do PoB original</small><table><thead><tr><th></th><th>Atual</th><th>Novo</th><th>Δ</th></tr></thead><tbody>'+fields.map(([k,l])=>{const va=shopNum(a,k),vo=shopNum(o,k),d=va===null||vo===null?null:vo-va;return '<tr><td>'+l+'</td><td>'+fmt(va)+'</td><td>'+fmt(vo)+'</td><td class="'+(!num(d)||!d?'':(k==='ManaPerSecondCost'?d<0:d>0)?'w-go':'w-bad')+'">'+fmtDelta(d)+'</td></tr>'}).join('')+'</tbody></table>'+(warnings.length?'<ul class="notice">'+warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'<p class="muted">Sem alertas detectados pelo motor; confira os requisitos no jogo.</p>')+'</div>';
  }
@@ -253,13 +253,14 @@
    '<label>Equipamento<select id="wTradeSlot">'+shopOptions(rows.map(x=>x.slice(0,2)),dockDraft.slot)+'</select></label>'+
    (current?'<small>Equipado: <b>'+esc(itemName(current))+'</b></small>':'')+
    '<label>Link oficial<input id="wTradeUrl" type="url" placeholder="https://www.pathofexile.com/trade2/…" value="'+esc(dockDraft.url)+'"></label><button id="wOpenLink" class="w-compact">Abrir pesquisa ↗</button>'+
-   '<label>Item copiado do Trade ou Overlay<textarea id="wTradeText" rows="4" placeholder="Cole o texto completo do item (inglês)">'+esc(dockDraft.text)+'</textarea></label>'+
+   '<label>Item copiado do Trade ou Overlay<textarea id="wTradeText" rows="4" placeholder="Cole o anúncio em português ou inglês">'+esc(dockDraft.text)+'</textarea></label>'+
    '<div class="row"><label style="flex:1">Preço (opcional)<input id="wTradePrice" type="number" min="0.01" step="any" value="'+esc(dockDraft.price)+'"></label><label style="flex:1">Moeda<select id="wTradeCurrency">'+shopOptions(Object.entries(SHOP_CURRENCY),dockDraft.currency)+'</select></label></div>'+
    '<button id="wCompare" class="primary wide" '+(!shopEligible(b)||dockBusy?'disabled':'')+'>'+(dockBusy?'Calculando…':'Comparar com equipado')+'</button>'+
    (!shopEligible(b)?'<small>Importe um snapshot PoB2 com XML original para calcular.</small>':'')+
-   '<p class="muted" style="margin:0"><small>O link abre a pesquisa; para calcular, cole o item. Não acessamos automaticamente anúncios, sessão ou cookies do jogo.</small></p><div id="wDockOutput" aria-live="polite">'+(dockError?'<p class="notice">'+esc(dockError)+'</p>':'')+resultHtml(dockResult)+'</div></div>';
+   '<p class="muted" style="margin:0"><small>Cole o anúncio completo, inclusive preço. O Lab aceita bases e modificadores PT-BR reconhecidos; conversões estimadas exibem alertas. Não acessamos automaticamente anúncios, sessão ou cookies do jogo.</small></p><div id="wDockOutput" aria-live="polite">'+(dockError?'<p class="notice">'+esc(dockError)+'</p>':'')+resultHtml(dockResult)+'</div></div>';
   $('wTradeSlot').onchange=()=>{captureDock();dockResult=null;dockError='';dockRender(b)};
   for(const id of ['wTradeUrl','wTradeText','wTradePrice','wTradeCurrency'])$(id).oninput=()=>{captureDock();if(dockResult){dockResult=null;$('wDockOutput').innerHTML=''}};
+  $('wTradeText').onchange=()=>{try{const p=shopOfferFromText($('wTradeText').value);if(p.price){$('wTradePrice').value=p.price;$('wTradeCurrency').value=p.currency;}if(p.url&&!$('wTradeUrl').value)$('wTradeUrl').value=p.url;captureDock();if(p.warnings?.length)$('wDockOutput').innerHTML='<p class="notice">'+esc(p.warnings[0])+'</p>'}catch(e){$('wDockOutput').innerHTML='<p class="notice">'+esc(e.message)+'</p>'}};
   $('wOpenLink').onclick=()=>{try{captureDock();const url=shopOfficialLink(dockDraft.url);if(!url)throw Error('Cole um link de pesquisa do Trade.');window.open(url,'_blank','noopener,noreferrer')}catch(e){dockError=e.message;dockRender(b)}};
   $('wAdvanced').onclick=()=>{captureDock();shopModal(dockDraft.slot)};
   $('wCompare').onclick=async()=>{
@@ -267,9 +268,9 @@
    let timeout,ctl;
    try{
     const d=shopNew(b,dockDraft.slot);d.currency=dockDraft.currency;d.target='inherit';
-    const items=shopBudgetCandidates([{text:dockDraft.text,price:dockDraft.price,url:dockDraft.url}],d).included;
+    const parsed=shopOfferFromText(dockDraft.text);if(parsed.currency&&!dockDraft.price){dockDraft.currency=parsed.currency;d.currency=parsed.currency;dockDraft.price=parsed.price;}if(!dockDraft.url&&parsed.url)dockDraft.url=parsed.url;const items=shopBudgetCandidates([{text:dockDraft.text,price:dockDraft.price,url:dockDraft.url}],d).included;
     dockBusy=true;dockRender(b);ctl=new AbortController();timeout=setTimeout(()=>ctl.abort(),55000);
-    const res=await fetch('/api/calculate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({xml:b.originalXML,group:+d.group,overrides:{},market:{slot:d.slot,items:items.map(x=>x.text.replace(/^(?:~(?:b\/o|price)|Price\s*:)[^\n]*$/gim,'').trim())}}),signal:ctl.signal});
+    const res=await fetch('/api/calculate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({xml:b.originalXML,group:+d.group,overrides:{},market:{slot:d.slot,items:items.map(x=>x.normalized)}}),signal:ctl.signal});
     const r=await res.json();if(!res.ok)throw Error(r.error||'Falha do motor.');
     if(r.engine?.commit!==CALC_COMMIT||r.buildHash!==await hashXML(b.originalXML)||r.mainGroup!==+d.group||r.market?.slot!==d.slot||r.market.candidates?.length!==1)throw Error('Resposta não corresponde à build original.');
     if(selectedBuild()===b&&dockDraft.slot===d.slot&&dockDraft.text.trim()===items[0].text.trim())dockResult={...r,items,priceLimit:'',currency:d.currency};
