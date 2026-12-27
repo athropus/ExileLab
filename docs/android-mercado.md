@@ -1,4 +1,25 @@
-# ExileLab para Android • prévia 0.1
+# ExileLab para Android • prévia 0.2
+
+## Comparar pelo print
+
+1. Se a assinatura de teste impedir a atualização, desinstale o app 0.1. Isso apaga a pesquisa salva no app. Mantenha o navegador e os dados do site.
+2. Abra o ExileLab pelo app e confira sua build na prévia. Se for preciso, faça login na Vercel e importe o XML uma vez.
+3. Tire um print de uma única peça incluindo nome, requisitos, afixos, preço e DPS. Compartilhe a imagem com o ExileLab ou use **Escolher print**.
+4. Confira o texto no aparelho e toque em **Comparar na minha build**. O navegador recebe o texto por fragmento de URL, remove o fragmento e envia o item normalizado e o XML ao motor do Lab. O resultado mostra o cenário da habilidade selecionada. Para anéis, a comparação começa no primeiro espaço. É possível escolher outro e recalcular.
+
+O [leitor local](../android/src/Capture.java) usa ML Kit 16.0.1 empacotado. O APK dispensa permissão de internet e acesso amplo à galeria. O navegador precisa de rede. A imagem fica no aparelho. Confira se o texto está livre de informações pessoais. A codificação do fragmento é reversível. O app lembra apenas a pesquisa salva por confirmação.
+
+O [importador](../market-capture.js) aceita texto estruturado em inglês do PoB2 e reconhece um subconjunto de bastões raros em prints, incluindo Cajado dos Sonhos. Exige seis afixos para inferir raridade. Se o número do DPS estiver legível, pode estimar qualidade no Cajado dos Sonhos pela soma dos danos e velocidade. Sem confirmação usa 0% e avisa. A projeção não comprova preço, estoque, raridade ou exatidão da leitura. Modificadores desconhecidos interrompem o fluxo. Para tentar novamente, volte ao app e compartilhe um recorte mais nítido.
+
+[Compilação Android 0.2](https://github.com/athropus/ExileLab/actions/runs/52076877573) com Gradle 8.9, JDK 17 e SDK 35. O teste no emulador reconhece texto sintético e intercepta a abertura da aba. A validação no aparelho físico e com a galeria do fabricante segue pendente.
+
+SHA-256 do APK 0.2
+
+`f442044056200408472b3048879a128471a3bb40e8fcad728a93147a1f5f2fd2`
+
+---
+
+## Histórico da prévia 0.1
 
 O aplicativo abre o Lab e a pesquisa do Trade em abas do navegador do aparelho. A pessoa escolhe quando abrir cada página e pode fechar a aba do Trade para continuar no Lab. No navegador que não reconhece Custom Tabs, a experiência depende do manipulador de links do Android.
 

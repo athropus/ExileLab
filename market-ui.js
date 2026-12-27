@@ -142,7 +142,7 @@
         '<div class="mk-grid"><label>Equipamento<select id="mkSlot">'+opts(slots,first)+'</select></label>'+
         '<label>Fonte<select id="mkMode">'+opts([...(app?.item?[['capture','Item compartilhado']]:[]),...(source.active?[['feed','Anúncios autorizados']]:[]),['unique','Únicos · preços de referência'],['guided','Raros · busca guiada no Trade'],['saved','Itens das builds salvas'],['file','Lote de ofertas em JSON']],source.active?'feed':'unique')+'</select></label></div>'+
         '<section class="mk-equipped"><small>Equipado</small><b id="mkCurrent"></b><small id="mkBase"></small></section>'+
-        (app?.enabled?'<div class="mk-phone"><small>Feche a aba do Trade para voltar. Para guardar a busca, use Compartilhar → ExileLab no navegador.</small>'+
+        (app?.enabled?'<div class="mk-phone"><small>Para comparar uma peça, compartilhe o print com o ExileLab. Compartilhar a página guarda só a pesquisa.</small>'+
           (app.shared?'<div id="mkReceived"><strong>Pesquisa recebida · '+esc(app.shared.league)+'</strong>'+
           '<small>O endereço abre a pesquisa original com os filtros dela. Nenhuma oferta foi importada.</small>'+
           official(app.shared.url,'Reabrir pesquisa recebida')+'</div>':'')+'</div>':'')+
@@ -266,6 +266,8 @@
             if(!matches(q,x.kind,x.base))throw Error('Escolha uma posição compatível com '+x.base+'.');
             pool.push({...x,capture:true,labelPrice:parsed.price});
             warn.push(...parsed.warnings);
+            if(/physical damage as mana/i.test(q.current||'')&&!/physical damage as mana/i.test(x.raw))
+              warn.unshift('Você perde a recuperação de mana por dano físico desta arma. Confira se consegue manter os ataques.');
           }else if(q.mode==='unique'){
             status('Consultando preços de referência da liga…');
             fx=await request(url+'&kind='+kindFor(q.slot,q.category),signal);

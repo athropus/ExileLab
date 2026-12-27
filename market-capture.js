@@ -1,4 +1,4 @@
-/* global shopNormalize, shopMobileItem, SHOP_MOBILE_BASES */
+/* global shopNormalize, shopMobileMod, shopMobileItem, SHOP_MOBILE_BASES */
 function readMarketCapture(text){
   const fail=msg=>{throw Error(msg+' Confira o print de uma única peça, do nome ao preço.')};
   if(!text||text.length>6000||/[\x00-\x08\x0b-\x1f<>]/.test(text.replace(/\r/g,'')))fail('Texto inválido.');
@@ -15,9 +15,9 @@ function readMarketCapture(text){
     if(keys.length===1){bi=i;key=keys[0];break}
   }
   if(!key)fail('Base sem identificação segura nesta prévia.');
-  const name=lines[bi-1].replace(/^[^A-Za-zÀ-ÿ]*|[^A-Za-zÀ-ÿ]*$/g,'').slice(0,80);
+  const name=lines[bi-1].replace(/^\(?[A-Za-z],\s+|\s+[a-z]:.*$/g,'').replace(/^[^A-Za-zÀ-ÿ]*|[^A-Za-zÀ-ÿ]*$/g,'').slice(0,80);
   const body=[name,key],base=SHOP_MOBILE_BASES[key];
-  let price='',dps,physical,speed;
+  let price='',physical,speed;
   for(const original of lines.slice(bi+1)){
     let s=norm(original).replace(/^[ps$][1-6s]\s+/,'').replace(/\s*:\s*/g,': ').replace(/\s+%/g,'%')
       .replace('habilidades de combate corpo','habilidades corpo').replace(/ignigao$/,'ignicao').replace(/[–—]/g,'-');
@@ -52,7 +52,7 @@ function readMarketCapture(text){
     warnings.push(q?'Qualidade estimada pelo DPS da arma em '+q+'%.':'Qualidade ilegível ou ausente. Cenário conservador com 0%.');
     body.push('Quality: +'+q+'%');
   }
-  const parsed=shopMobileItem(body,dps);
+  const parsed=shopMobileItem(body);
   const blocks=parsed.normalized.split('\n--------\n'),header=blocks[0].split('\n');
   const find=rx=>blocks.find(x=>rx.test(x));
   const rune=find(/\(rune\)/)?.split('\n').map(x=>x.replace(' (rune)',''))||[];

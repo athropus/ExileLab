@@ -145,6 +145,16 @@ Adds 9 to 23 Lightning Damage to Attacks
     assert.equal(await p.inputValue('#mkMode'),'capture');
     assert.equal(new URL(p.url()).hash,'');
     assert.match(await p.innerText('#mkResults'),/Dawn Band/);
+    assert.match(await p.innerText('#mkResults'),/DPS combinado de/);
+    const print=require('./market-print.cjs');
+    await p.goto(appUrl+'&capture=2#el-item='+Buffer.from(print).toString('base64url'));
+    await p.waitForSelector('#mkResults article',{timeout:42000});
+    assert.equal(await p.inputValue('#mkSlot'),'Weapon 1');
+    assert.match(await p.innerText('#mkResults'),/Teste Solar/);
+    assert.match(await p.innerText('#mkResults'),/Tempest Flurry/);
+    assert.match(await p.innerText('#mkResults'),/3 divino/);
+    assert.match(await p.innerText('#mkResults'),/20%/);
+    console.log('Shared print passed on mobile: rare staff, Portuguese modifiers, auto simulation, Tempest Flurry');
     assert.deepEqual(errors,[]);
     console.log('ExileLab browser test passed · 5 screens · native calculation · fixture prices · rare JSON · weighted search');
   }catch(e){
