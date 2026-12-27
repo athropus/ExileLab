@@ -626,7 +626,7 @@ function shopWeightDefaults(b,d){
  }).sort((a,b)=>b.weight*b.value-a.weight*a.value).slice(0,16);
 }
 function shopNew(b,slot){let rows=shopRows(b),pick=rows.find(x=>x[0]===slot)||rows[0];let c=calcGroups(b||{skills:[]}),main=String(b?.character?.mainSocketGroup||'');
- return {build:b,slot:pick[0],category:pick[2],goal:'balanced',group:Number(c.find(x=>String(x.id)===main)?.id||c[0]?.id||1),level:Number(b?.character?.level)||1,target:'None',league:'Conquerors of Wraeclast',status:'available',price:'',currency:'exalted',maxLevel:'',sockets:0,corrupt:true,mirror:true,rarity:'any',rules:[],items:[{text:'',price:'',url:''}],weighted:false,weights:null,weightSource:'sugeridos',url:'',result:null,advanced:false,showOriginal:false};
+ return {build:b,slot:pick[0],category:pick[2],goal:'balanced',group:Number(c.find(x=>String(x.id)===main)?.id||c[0]?.id||1),level:Math.min(85,Number(b?.character?.level)||1),target:'inherit',league:'Conquerors of Wraeclast',status:'available',price:'',currency:'exalted',maxLevel:'',sockets:0,corrupt:true,mirror:true,rarity:'any',rules:[],items:[{text:'',price:'',url:''}],weighted:false,weights:null,weightSource:'sugeridos',url:'',result:null,advanced:false,showOriginal:false};
 }
 function shopTabs(mode){return '<div class="market-tabbar" aria-label="Área do mercado"><button id="marketFindTab" class="'+(mode==='search'?'active':'')+'" aria-pressed="'+(mode==='search')+'">Buscar itens</button><button id="marketCompareTab" class="'+(mode==='compare'?'active':'')+'" aria-pressed="'+(mode==='compare')+'">Comparar itens</button></div>'}
 function shopBindTabs(mode,capture){$('marketFindTab').onclick=()=>{if(mode==='search')return;capture?.();shopModal()};$('marketCompareTab').onclick=()=>{if(mode==='compare')return;capture?.();shopCompare()}}
@@ -800,43 +800,75 @@ function shopOfferFromText(raw){
  if(/^\s*(?:Item Class:[^\n]*\n)?Rarity:/i.test(normalized)&&/\n--------\n/.test(normalized))return {text,normalized,price,currency,url,warnings:[]};
  const p=shopMobileItem(lines,physicalDps);return {text,price,currency,url,...p};
 }
-function shopOfferBatch(raw,currency){
- if(typeof raw!=='string'||raw.length>145000)throw Error('Limite de 8 ofertas por importação.');
- const content=raw.trim();let arr;
+// Only process text supplied by the player. No website extraction or request is made.
+function shopSplitOffers(raw){
+ const content=String(raw||'').trim();if(!content||content.length>145000)throw Error('Cole de 1 a 8 ofertas completas (até 145 mil caracteres).');
  if(content.startsWith('{')||content.startsWith('[')){
-   let j=JSON.parse(content);arr=Array.isArray(j)?j:j.items;
-   if(!Array.isArray(arr))throw Error('JSON deve conter uma lista de itens.');
-   arr=arr.map(x=>{let y=shopOfferFromText(x.text??x.item_string);const price=x.price??x.amount;
-    if(price!=null&&price!==''){y.price=String(price);y.currency=shopCurrencyKey(x.currency)||y.currency;if(!y.currency)throw Error('Informe a moeda de cada preço no JSON.') }
-    y.url=shopOfficialLink(x.url??x.link??y.url??'');return y});
- }else{
-   // Repeated Ctrl+C blocks, separated by a new item header, or by ---ITEM---.
-   const chunks=content.split(/\n\s*---ITEM---\s*\n|\n(?=Item Class:\s|Rarity:\s)/i).filter(Boolean);
-   // Rarity belongs to the preceding Item Class header.
-   const parts=[];for(const c of chunks){if(parts.length&&/^Item Class:[^\n]*$/i.test(parts[parts.length-1].trim())&&/^Rarity:/i.test(c))parts[parts.length-1]+='\n'+c;else parts.push(c)}
-   arr=parts.map(shopOfferFromText);
+  const j=JSON.parse(content),arr=Array.isArray(j)?j:j.items;if(!Array.isArray(arr)||!arr.length||arr.length>8)throw Error('O JSON deve conter de 1 a 8 ofertas.');
+  return arr.map(x=>({text:String(x?.text??x?.item_string??''),price:x?.price??x?.amount??'',currency:x?.currency??'',url:x?.url??x?.link??''}));
  }
- if(!arr.length||arr.length>8)throw Error('Importe de 1 a 8 ofertas.');
- if(arr.some(x=>x.currency&&x.currency!==currency))throw Error('Os preços devem usar a moeda selecionada. Não há conversão automática.');
- return arr.map(x=>({text:x.text,price:x.price,url:x.url}));
+ // Explicit separators always win. Native headers and known mobile base/name pairs
+ // also provide boundaries for multiple complete listings pasted in one operation.
+ const lines=content.split(/\r?\n/),starts=new Set([0]);
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i].trim();
+  if(/^---ITEM---$/i.test(line)){starts.add(i+1);continue}
+  let prior=i-1;while(prior>=0&&!lines[prior].trim())prior--;
+  if(/^(?:Item Class|Classe do Item)\s*:/i.test(line)&&i>0){starts.add(prior>=0&&/^https?:\/\//i.test(lines[prior].trim())?prior:i);continue}
+  if(/^(?:Rarity|Raridade)\s*:/i.test(line)&&i>0&&(prior<0||!/^(?:Item Class|Classe do Item)\s*:/i.test(lines[prior].trim()))){starts.add(prior>=0&&/^https?:\/\//i.test(lines[prior].trim())?prior:i);continue}
+  if(i>1&&SHOP_MOBILE_BASES[shopNormalize(line)]){
+   let j=i-1;while(j>0&&!lines[j].trim())j--;
+   if(lines[j].trim()&&!/^(?:Rarity|Raridade|Item Class|Classe do Item)\s*:/i.test(lines[j].trim())){
+    let k=j-1;while(k>=0&&!lines[k].trim())k--;
+    if(k>=0&&/^https?:\/\//i.test(lines[k].trim()))j=k;
+    // Do not split the name from its native rarity/class header.
+    if(k>=0&&/^(?:Rarity|Raridade)\s*:/i.test(lines[k].trim()))continue;
+    if(j>0)starts.add(j);
+   }
+  }
+ }
+ const points=[...starts].filter(i=>i<lines.length).sort((a,b)=>a-b);
+ const parts=points.map((n,i)=>lines.slice(n,points[i+1]??lines.length).filter(l=>!/^---ITEM---$/i.test(l.trim())).join('\n').trim()).filter(Boolean);
+ if(!parts.length||parts.length>8)throw Error('Foram encontrados '+parts.length+' blocos. Importe de 1 a 8 ofertas por vez.');
+ return parts.map(text=>({text,price:'',currency:'',url:''}));
 }
-function shopBudgetCandidates(items,d){
+function shopOfferBatch(raw,currency){
+ return shopSplitOffers(raw).map((x,i)=>{
+  let item={text:x.text,price:x.price==null?'':String(x.price),url:x.url||'',currency:x.currency||'',issue:''};
+  try{
+   const y=shopOfferFromText(x.text),declared=shopCurrencyKey(x.currency),cur=declared||y.currency;if(x.currency&&!declared)throw Error('Moeda não reconhecida: '+x.currency);if(declared&&y.currency&&declared!==y.currency)throw Error('Moedas diferentes no mesmo anúncio.');
+   if(cur&&cur!==currency)throw Error('Preço em outra moeda; selecione '+(SHOP_CURRENCY[cur]||cur)+' ou corrija a oferta.');
+   item.price=item.price||y.price;item.url=shopOfficialLink(item.url||y.url||'');
+  }catch(e){item.issue=e.message}
+  return item;
+ });
+}
+function shopBudgetCandidates(items,d,partial=false){
  const cap=d.price===''?null:Number(d.price);
  if(cap!==null&&(!Number.isFinite(cap)||cap<=0))throw Error('Orçamento inválido.');
- const included=[],excluded=[];
- for(const x of items){
-   if(!x.text.trim())continue;
-   const v=shopOfferFromText(x.text);
-   if(v.currency&&v.currency!==d.currency)throw Error('Uma oferta contém preço em outra moeda. Use apenas '+SHOP_CURRENCY[d.currency]+'.');
-   const raw=x.price===''?v.price:x.price;
-   const price=raw===''?null:Number(raw);
-   if(price!==null&&(!Number.isFinite(price)||price<=0))throw Error('Informe um preço maior que zero.');
-   const item={text:x.text.trim(),normalized:v.normalized,warnings:v.warnings,price:price===null?'':String(price),url:shopOfficialLink(x.url||v.url)};
-   if(cap!==null&&(price===null||price>cap)){excluded.push(item);continue}
-   included.push(item);
+ const included=[],excluded=[],rejected=[];
+ for(let i=0;i<items.length;i++){
+   const x=items[i];if(!x.text.trim())continue;
+   try{
+    const v=shopOfferFromText(x.text);
+    const declared=shopCurrencyKey(x.currency);if(x.currency&&!declared)throw Error('Moeda não reconhecida: '+x.currency);if(declared&&v.currency&&declared!==v.currency)throw Error('Moedas diferentes no mesmo anúncio.');if((declared||v.currency)&&(declared||v.currency)!==d.currency)throw Error('Preço em outra moeda. Use '+SHOP_CURRENCY[d.currency]+'.');
+    const raw=x.price===''?v.price:x.price,price=raw===''?null:Number(raw);
+    if(price!==null&&(!Number.isFinite(price)||price<=0))throw Error('Informe um preço maior que zero.');
+    const item={text:x.text.trim(),normalized:v.normalized,warnings:v.warnings,price:price===null?'':String(price),url:shopOfficialLink(x.url||v.url),sourceIndex:i+1};
+    if(cap!==null&&(price===null||price>cap)){excluded.push(item);continue}
+    included.push(item);
+   }catch(e){if(!partial)throw e;rejected.push({index:i+1,message:e.message,text:x.text.slice(0,16000)})}
  }
- if(!included.length)throw Error(cap!==null?'Nenhuma oferta com preço informado está dentro do orçamento.':'Cole ao menos um item.');
- return {included,excluded};
+ if(!included.length)throw Error(rejected.length?'Nenhuma oferta válida. '+rejected.map(x=>'Oferta '+x.index+': '+x.message).join(' | '):cap!==null?'Nenhuma oferta com preço informado está dentro do orçamento.':'Cole ao menos um item.');
+ return {included,excluded,rejected};
+}
+function shopOpenBatch(){
+ const d=shopDraft;if(!d)return;
+ showModal('Importar lista de ofertas','Mercado','<div class="market-shell"><button id="shopBatchBack" class="quiet market-back">‹ Voltar</button><p class="muted">Cole até 8 anúncios completos de uma vez. O Lab reconhece cabeçalhos e bases conhecidas; se necessário, separe cada anúncio por ---ITEM---. O link individual é opcional.</p><textarea id="shopBatchText" rows="10" placeholder="Cole aqui os anúncios copiados"></textarea><div class="market-dual"><button id="shopBatchPaste" class="wide">Colar lista</button><button id="shopBatchClear" class="wide">Limpar</button></div><button id="shopBatchConfirm" class="primary wide">Preparar lista de ofertas</button><small>Não há consulta ao mercado em tempo real. Um item incompatível não impede o cálculo dos demais.</small></div>');
+ $('shopBatchBack').onclick=()=>shopCompare();
+ $('shopBatchClear').onclick=()=>{$('shopBatchText').value='';$('shopBatchText').focus()};
+ $('shopBatchPaste').onclick=async()=>{const el=$('shopBatchText');try{const value=await navigator.clipboard.readText();if(el.isConnected)el.value=value}catch{if(el.isConnected){el.focus();fail('O navegador não liberou a área de transferência. Toque e segure para colar.')}}};
+ $('shopBatchConfirm').onclick=()=>{try{d.items=shopOfferBatch($('shopBatchText').value,d.currency);shopCompare()}catch(e){fail(e.message)}};
 }
 function shopCompare(){
  const b=state[selected]||null;if(!shopDraft||shopDraft.build!==b)shopDraft=shopNew(b);
@@ -849,19 +881,19 @@ function shopCompare(){
  '<div class="market-mod-header"><h3>Ofertas importadas <span class="muted">('+count+'/8)</span></h3><button id="shopAdd" class="quiet">＋ Adicionar oferta</button></div>'+
  '<div class="market-dual"><button id="shopBatch" class="wide">Colar várias ofertas</button>'+(d.url?'<a class="shop-link" target="_blank" rel="noopener noreferrer" href="'+esc(d.url)+'">Abrir pesquisa no Trade ↗</a>':'<button id="shopFind" class="wide">Voltar aos filtros</button>')+'</div>'+
  '<small class="muted">As ofertas são importadas por você do comércio oficial. Os filtros de afixos são aplicados na pesquisa do Trade. Cole o anúncio em português ou inglês; confirme seu preço e, se disponível, o link da oferta.</small>'+
- '<div class="market-candidates">'+d.items.map((x,i)=>'<section class="market-control"><div class="market-section-title"><h3>Oferta '+(i+1)+'</h3>'+(d.items.length>1?'<button class="quiet" data-shop-remove="'+i+'">Remover</button>':'')+'</div><textarea rows="3" aria-label="Texto da oferta '+(i+1)+'" data-shop-text="'+i+'" placeholder="Cole aqui o item copiado">'+esc(x.text)+'</textarea><div class="market-offer-fields"><label>Preço ('+esc(SHOP_CURRENCY[d.currency])+')<input type="number" min="0.01" step="any" data-shop-cost="'+i+'" value="'+esc(x.price)+'"></label><label>Link da oferta (opcional)<input type="url" data-shop-url="'+i+'" value="'+esc(x.url||'')+'" placeholder="https://www.pathofexile.com/trade2/search/…"></label></div></section>').join('')+'</div>'+
+ '<div class="market-candidates">'+d.items.map((x,i)=>'<section class="market-control"><div class="market-section-title"><h3>Oferta '+(i+1)+'</h3>'+(d.items.length>1?'<button class="quiet" data-shop-remove="'+i+'">Remover</button>':'')+'</div>'+(x.issue?'<p class="notice">Revisar: '+esc(x.issue)+'</p>':'')+'<textarea rows="3" aria-label="Texto da oferta '+(i+1)+'" data-shop-text="'+i+'" placeholder="Cole aqui o item copiado">'+esc(x.text)+'</textarea><div class="market-offer-fields"><label>Preço ('+esc(SHOP_CURRENCY[d.currency])+')<input type="number" min="0.01" step="any" data-shop-cost="'+i+'" value="'+esc(x.price)+'"></label><label>Link da oferta (opcional)<input type="url" data-shop-url="'+i+'" value="'+esc(x.url||'')+'" placeholder="https://www.pathofexile.com/trade2/search/…"></label></div></section>').join('')+'</div>'+
  '<details id="shopScenario" class="market-extra"><summary>Configuração da simulação</summary><div class="market-fields"><label>Habilidade<select id="shopGroup">'+shopOptions(groups.map(g=>[String(g.id),g.name]),String(d.group))+'</select></label><label>Alvo<select id="shopTarget">'+shopOptions([['None','Monstro comum'],['Boss','Chefe padrão'],['inherit','Herdar PoB']],d.target)+'</select></label><label>Nível do alvo<input id="shopLevel" type="number" min="1" max="85" value="'+esc(d.level)+'"></label></div></details><button id="shopAnalyze" class="primary wide" '+(!eligible?'disabled':'')+'>Classificar melhores ofertas</button>'+(!eligible?'<p class="notice">Importe o XML original do PoB2 sem edições manuais para recalcular.</p>':'')+'<button id="shopHistory" class="quiet wide">Histórico de comparações</button></div>');
- function capture(){for(const [id,key] of [['shopCompareBudget','price'],['shopCompareCurrency','currency'],['shopGroup','group'],['shopGoal','goal'],['shopTarget','target'],['shopLevel','level']])if($(id))d[key]=$(id).value;d.items.forEach((x,i)=>{x.text=document.querySelector('[data-shop-text="'+i+'"]').value;x.price=document.querySelector('[data-shop-cost="'+i+'"]').value;x.url=document.querySelector('[data-shop-url="'+i+'"]').value})}
+ function capture(){for(const [id,key] of [['shopCompareBudget','price'],['shopCompareCurrency','currency'],['shopGroup','group'],['shopGoal','goal'],['shopTarget','target'],['shopLevel','level']])if($(id))d[key]=$(id).value;d.items.forEach((x,i)=>{const updated=document.querySelector('[data-shop-text="'+i+'"]').value;if(updated!==x.text){x.issue='';x.currency=''}x.text=updated;x.price=document.querySelector('[data-shop-cost="'+i+'"]').value;x.url=document.querySelector('[data-shop-url="'+i+'"]').value})}
  shopBindTabs('compare',capture);
  $('shopCompareSlot').onchange=()=>{const s=$('shopCompareSlot').value;capture();shopSlotChange(d,s);shopCompare()};
  $('shopCompareCurrency').onchange=()=>{const prior=d.currency;capture();if(prior!==d.currency){d.items.forEach(x=>x.price='');d.url=''}shopCompare()};
  for (const el of document.querySelectorAll('[data-shop-text]'))el.onchange=()=>{try{const x=shopOfferFromText(el.value);const i=+el.dataset.shopText;if(x.currency===d.currency&&!document.querySelector('[data-shop-cost="'+i+'"]').value)document.querySelector('[data-shop-cost="'+i+'"]').value=x.price;if(x.url&&!document.querySelector('[data-shop-url="'+i+'"]').value)document.querySelector('[data-shop-url="'+i+'"]').value=x.url}catch{}};
  if($('shopFind'))$('shopFind').onclick=()=>{capture();shopModal()};
- $('shopBatch').onclick=()=>{capture();showModal('Importar ofertas em lote','Mercado','<div class="market-shell"><button id="shopBatchBack" class="quiet market-back">‹ Voltar</button><p class="muted">Cole até 8 itens completos copiados do Trade, separados por ---ITEM--- (PT-BR), ou uma lista JSON com texto, preço, moeda e link. Os preços serão extraídos quando presentes.</p><textarea id="shopBatchText" rows="10" placeholder="Item Class: ... / Rarity: ..."></textarea><button id="shopBatchConfirm" class="primary wide">Importar ofertas</button><small>A importação substitui as ofertas desta sessão. Não consulta o Trade diretamente.</small></div>');$('shopBatchBack').onclick=()=>shopCompare();$('shopBatchConfirm').onclick=()=>{try{d.items=shopOfferBatch($('shopBatchText').value,d.currency);shopCompare()}catch(e){fail(e.message)}}};
+ $('shopBatch').onclick=()=>{capture();shopOpenBatch()};
  $('shopAdd').onclick=()=>{capture();if(d.items.length>=8)return fail('Limite de 8 ofertas.');d.items.push({text:'',price:'',url:''});shopCompare()};
  document.querySelectorAll('[data-shop-remove]').forEach(el=>el.onclick=()=>{capture();d.items.splice(Number(el.dataset.shopRemove),1);shopCompare()});
  $('shopHistory').onclick=()=>{capture();shopHistory()};
- $('shopAnalyze').onclick=async()=>{capture();if(shopBusy)return;try{const {included:items,excluded}=shopBudgetCandidates(d.items,d);const r=await shopRequest(b,d,{items:items.map(x=>x.normalized)},'Classificando ofertas');const record={at:new Date().toISOString(),build:buildLabel(b),hash:r.buildHash,engine:r.engine,selectedSkill:r.skillSelection,scenario:r.requested,goal:d.goal,currency:d.currency,priceLimit:d.price,excludedCount:excluded.length,searchUrl:d.url,market:r.market,items:items.map(x=>({...x})),xml:b.originalXML};d.result=record;state.marketHistory=[...(Array.isArray(state.marketHistory)?state.marketHistory:[]),record].slice(-6);save();shopResult(record)}catch(e){shopCompare();fail(e.message)}};
+ $('shopAnalyze').onclick=async()=>{capture();if(shopBusy)return;try{const {included:items,excluded,rejected}=shopBudgetCandidates(d.items,d,true);const r=await shopRequest(b,d,{items:items.map(x=>x.normalized)},'Classificando ofertas');const record={at:new Date().toISOString(),build:buildLabel(b),hash:r.buildHash,engine:r.engine,selectedSkill:r.skillSelection,scenario:r.requested,goal:d.goal,currency:d.currency,priceLimit:d.price,excludedCount:excluded.length,rejected,searchUrl:d.url,market:r.market,items:items.map(x=>({...x}))};d.result=record;state.marketHistory=[...(Array.isArray(state.marketHistory)?state.marketHistory:[]),record].slice(-6);save();shopResult(record)}catch(e){shopCompare();fail(e.message)}};
 }
 function shopQuery(d){
  if(!d.league.trim()||d.league.length>80)throw Error('Informe a liga.');
@@ -889,11 +921,11 @@ function shopQuery(d){
 async function shopUrl(league,q){
  const compressed=await new Response(new Blob([JSON.stringify(q)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
  const code=btoa(String.fromCharCode(...new Uint8Array(compressed))).replace(/\+/g,'-').replace(/\//g,'_');
- return 'https://www.pathofexile.com/trade2/search/'+encodeURIComponent(league.trim())+'/'+code;
+ return 'https://www.pathofexile.com/trade2/search/poe2/'+encodeURIComponent(league.trim())+'/'+code;
 }
 async function shopRequest(b,d,market,title){
  if(!shopEligible(b))throw Error('XML original atualizado necessário.');
- if(!Number.isInteger(+d.level)||+d.level<1||+d.level>85)throw Error('Nível do alvo inválido.');
+ if(d.target!=='inherit'&&(!Number.isInteger(+d.level)||+d.level<1||+d.level>85))throw Error('Nível do alvo inválido.');
  shopBusy=true;showModal(title,'Motor PoB2','<p role="status">Calculando com o equipamento original e cada substituição. A build não será alterada.</p>');
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),55000),cancel=()=>ctl.abort();
  modal.addEventListener('close',cancel,{once:true});
@@ -940,8 +972,9 @@ function shopResult(r,sort='score',limit=5){
  const safeUrl=x=>{try{return shopOfficialLink(x)}catch{return ''}};
  const top=cs.slice(0,limit);
  showModal('Melhores ofertas','Mercado · Comparação PoB2','<div class="market-shell market-ranked"><div class="market-control"><div class="market-section-title"><h3>'+esc(r.market.currentItem||'Posição vazia')+'</h3><span class="muted">'+cs.length+' oferta(s) calculada(s)</span></div><small>'+esc(r.selectedSkill?.name||'Habilidade selecionada')+' · '+esc(SHOP_GOALS[r.goal])+'</small><div class="market-fields"><label>Ordenar por<select id="shopSort">'+shopOptions([['score','Pontuação geral'],['dps','DPS do golpe'],['freeze','Congelamento'],['shock','Chance de choque'],['es','Escudo de energia'],['value','Custo-benefício'],['price','Menor preço']],sort)+'</select></label><label>Mostrar<select id="shopLimit">'+shopOptions([['5','5 melhores'],['8','Todas (até 8)']],String(limit))+'</select></label></div><small>Orçamento: '+(r.priceLimit!==''&&r.priceLimit!=null?fmt(Number(r.priceLimit))+' '+esc(SHOP_CURRENCY[r.currency]):'sem limite')+(r.excludedCount?' · '+r.excludedCount+' oferta(s) descartada(s) por preço.':'')+'</small></div>'+
+ (r.rejected?.length?'<details class="market-extra" open><summary>Itens não calculados ('+r.rejected.length+')</summary><ul>'+r.rejected.map(x=>'<li>Oferta '+x.index+': '+esc(x.message)+'</li>').join('')+'</ul></details>':'')+
  '<div class="market-rank-list">'+top.map((c,i)=>{const x=r.items[c.index-1]||{},o=c.output||{},link=safeUrl(x.url),fallback=safeUrl(r.searchUrl),p=price(c);return '<article class="market-rank-card"><div class="market-rank-head"><span class="market-rank-num">'+(i+1)+'</span><div><h3>'+esc(c.name||'Oferta '+c.index)+'</h3><small>'+esc(c.baseName||'')+'</small></div><div class="market-rank-price"><b>'+(p===null?'—':fmt(p))+'</b><small>'+esc(SHOP_CURRENCY[r.currency]||r.currency)+'</small></div></div>'+
- (window.exileTradeComparison?window.exileTradeComparison(r,c,state[selected]?.equipment?.find(z=>z.slot===r.market.slot&&itemName(z)===r.market.currentItem)):c.error?'<p class="notice">'+esc(c.error)+'</p>':'<div class="market-rank-stats">'+mini('TotalDPS','DPS',o,true)+mini('EnergyShield','Escudo',o)+'</div>')+
+ (c.error?'<p class="notice">'+esc(c.error)+'</p>':'<div class="market-rank-stats">'+mini('TotalDPS','DPS',o,true)+mini('EnergyShield','Escudo',o)+mini('Dex','Destreza',o)+mini('Mana','Mana',o)+mini('TotalEHP','EHP',o,true)+'</div>'+(c.warnings.length?'<p class="notice">Simulação com ressalvas · '+c.warnings.length+' alerta(s)</p>':'')+(window.exileTradeComparison?'<details class="market-extra"><summary>Ver comparação completa</summary>'+window.exileTradeComparison(r,c,state[selected]?.equipment?.find(z=>z.slot===r.market.slot&&itemName(z)===r.market.currentItem))+'</details>':''))+
   (link?'<a class="shop-link" target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">Abrir link da oferta ↗</a>':fallback?'<a class="shop-link" target="_blank" rel="noopener noreferrer" href="'+esc(fallback)+'">Voltar à pesquisa original ↗</a>':'<small class="muted">Sem link individual informado.</small>')+'</article>'}).join('')+'</div>'+
  '<small class="muted">Ranking das ofertas importadas, não de todo o mercado. Preço e disponibilidade não são atualizados automaticamente. Alertas de requisitos têm prioridade sobre pontuação. Pontos não são porcentagem de DPS.</small><div class="market-dual"><button id="shopBack" class="wide">Voltar às ofertas</button><button id="shopExp" class="wide">Exportar comparação</button></div></div>');
  if(window.exileTradeBindArt)window.exileTradeBindArt($('shopSort').closest('dialog')||document);
