@@ -51,7 +51,7 @@
  const splitItem=item=>String(item?.text||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
  function artFor(item,spec){
   if(!artCatalog)return null;
-  const rows=splitItem(item),rarity=rows[0]?.match(/^Rarity:\s*(\w+)/i)?.[1]?.toUpperCase()||'',name=rows[0]?.startsWith('Rarity:')?rows[1]:rows[0];
+  const rows=splitItem(item).filter(s=>!/^Item Class:/i.test(s)&&!/^[-–—]{3,}$/.test(s)),rarity=rows[0]?.match(/^Rarity:\s*(\w+)/i)?.[1]?.toUpperCase()||'',name=rows[0]?.startsWith('Rarity:')?rows[1]:rows[0];
   const get=(index,value)=>value?index.get(String(value).toLowerCase()):null;
   let hit=spec?.base?get(artCatalog.baseIndex,spec.base):null,kind=hit?'Base pretendida':'';
   if(!hit&&rarity==='UNIQUE'){hit=get(artCatalog.uniqueIndex,name);if(hit)kind='Arte do item único'}
@@ -302,7 +302,7 @@
   const diff=(d,s='')=>d===null?'—':(d>0?'+':'')+fmt(d)+s;
   const artCard=(label,name,item,price)=>{const art=artFor(item);return '<div class="trade-item-card"><span class="trade-item-label">'+label+'</span>'+itemImg(art,name,slots.find(s=>s[0]===r.market.slot)?.[3]||'◇')+'<strong>'+esc(name)+'</strong>'+(art?'<small>'+esc(art.name)+'</small>':'')+(price?'<span class="trade-price">'+esc(price)+'</span>':'')+'</div>'};
   const number=x=>{const s=String(x);return Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s)};
-  const listing=(item)=>{const text=String(item?.text||'');const d=text.match(/^DPS\s*:?\s*([\d.,]+)\s*$/im),p=text.match(/^(?:DPS F[ií]sico|Physical DPS)\s*:?\s*([\d.,]+)\s*$/im),e=text.match(/^(?:DPS Elemental|Elemental DPS)\s*:?\s*([\d.,]+)\s*$/im),crit=text.match(/^(?:Chance de Acerto Cr[ií]tico|Critical Hit Chance)\s*:\s*([\d.,]+)%/im),speed=text.match(/^(?:Ataques por segundo|Attacks per Second)\s*:\s*([\d.,]+)/im);return {dps:d?number(d[1]):null,physical:p?number(p[1]):null,elemental:e?number(e[1]):null,crit:crit?number(crit[1]):null,speed:speed?number(speed[1]):null}};
+  const listing=(item)=>{const text=String(item?.text||'');const d=text.match(/^DPS\s*:?\s*([\d.,]+)\s*$/im),p=text.match(/^(?:DPS F[ií]sico|Physical DPS|Dano F[ií]sico por segundo)\s*:?\s*([\d.,]+)\s*$/im),e=text.match(/^(?:DPS Elemental|Elemental DPS|Dano Elemental por Segundo)\s*:?\s*([\d.,]+)\s*$/im),crit=text.match(/^(?:Chance de Acerto Cr[ií]tico|Critical Hit Chance)\s*:\s*([\d.,]+)%/im),speed=text.match(/^(?:Ataques por segundo|Attacks per Second)\s*:\s*([\d.,]+)/im);return {dps:d?number(d[1]):null,physical:p?number(p[1]):null,elemental:e?number(e[1]):null,crit:crit?number(crit[1]):null,speed:speed?number(speed[1]):null}};
   const raw=listing(x),old=listing(current);
   const rawRow=(key,label,suffix='')=>raw[key]!==null||old[key]!==null?'<div class="trade-data-row"><span>'+label+'</span><span>'+val(old[key],suffix)+'</span><b>'+val(raw[key],suffix)+'</b></div>':'';
   const meter=(k,label)=>{const v=shopNum(a,k),n=shopNum(o,k),d=delta(k),p=pct(k),max=Math.max(v||0,n||0,1);const bar=(x,cls)=>'<div class="trade-track"><span class="'+cls+'" style="width:'+Math.max(0,Math.min(100,(x||0)/max*100))+'%"></span></div>';
@@ -336,8 +336,8 @@
    '<label>Equipamento<select id="wTradeSlot">'+shopOptions(rows.map(x=>x.slice(0,2)),dockDraft.slot)+'</select></label>'+
    (current?'<div class="trade-equipped">'+itemImg(artFor(current),itemName(current),slots.find(s=>s[0]===dockDraft.slot)?.[3]||'◇')+'<div><small>Equipado</small><b>'+esc(itemName(current))+'</b></div></div>':'')+
    (groups.length?'<label>Habilidade para comparar<select id="wTradeGroup">'+shopOptions(groups.map(g=>[String(g.id),g.name]),dockDraft.group)+'</select></label><small>O grupo principal importado do PoB2 é selecionado por padrão; você pode trocar para outra habilidade da build.</small>':'')+
-   '<label>Link oficial<input id="wTradeUrl" type="url" placeholder="https://www.pathofexile.com/trade2/…" value="'+esc(dockDraft.url)+'"></label><button id="wOpenLink" class="w-compact">Abrir pesquisa ↗</button>'+
-   '<label>Item copiado do Trade ou Overlay<textarea id="wTradeText" rows="4" placeholder="Cole o anúncio em português ou inglês">'+esc(dockDraft.text)+'</textarea></label>'+
+   '<label>Link oficial<input id="wTradeUrl" type="url" placeholder="https://www.pathofexile.com/trade2/…" value="'+esc(dockDraft.url)+'"></label><div class="trade-field-actions"><button type="button" id="wPasteUrl">Colar link</button><button type="button" id="wClearUrl">Limpar link</button></div><button id="wOpenLink" class="w-compact">Abrir pesquisa ↗</button>'+
+   '<label>Item copiado do Trade ou Overlay<textarea id="wTradeText" rows="4" placeholder="Cole o anúncio em português ou inglês">'+esc(dockDraft.text)+'</textarea></label><div class="trade-field-actions"><button type="button" id="wPasteText">Colar item</button><button type="button" id="wClearText">Limpar item</button></div>'+
    '<div class="row"><label style="flex:1">Preço (opcional)<input id="wTradePrice" type="number" min="0.01" step="any" value="'+esc(dockDraft.price)+'"></label><label style="flex:1">Moeda<select id="wTradeCurrency">'+shopOptions(Object.entries(SHOP_CURRENCY),dockDraft.currency)+'</select></label></div>'+
    '<button id="wCompare" class="primary wide" '+(!shopEligible(b)||dockBusy?'disabled':'')+'>'+(dockBusy?'Calculando…':'Comparar com equipado')+'</button>'+
    (!shopEligible(b)?'<small>Importe um snapshot PoB2 com XML original para calcular.</small>':'')+
@@ -346,8 +346,27 @@
   if(!artCatalog&&!artPromise)getArt().then(d=>{if(d&&selectedBuild()===b&&!dockBusy&&el.isConnected){captureDock();dockRender(b)}});
   $('wTradeSlot').onchange=()=>{captureDock();dockResult=null;dockError='';dockRender(b)};
   if($('wTradeGroup'))$('wTradeGroup').onchange=()=>{captureDock();dockResult=null;dockError='';dockRender(b)};
-  for(const id of ['wTradeUrl','wTradeText','wTradePrice','wTradeCurrency'])$(id).oninput=()=>{captureDock();if(dockResult){dockResult=null;$('wDockOutput').innerHTML=''}};
-  $('wTradeText').onchange=()=>{try{const p=shopOfferFromText($('wTradeText').value);if(p.price){$('wTradePrice').value=p.price;$('wTradeCurrency').value=p.currency;}if(p.url)$('wTradeUrl').value=p.url;captureDock();if(p.warnings?.length)$('wDockOutput').innerHTML='<p class="notice">'+esc(p.warnings[0])+'</p>'}catch(e){$('wDockOutput').innerHTML='<p class="notice">'+esc(e.message)+'</p>'}};
+  const resetOutput=()=>{dockResult=null;dockError='';$('wDockOutput').innerHTML=''};
+  const setNotice=message=>{$('wDockOutput').innerHTML='<p class="notice">'+esc(message)+'</p>'};
+  const importText=()=>{if(!$('wTradeText').value.trim())return;try{const p=shopOfferFromText($('wTradeText').value);if(p.price){$('wTradePrice').value=p.price;$('wTradeCurrency').value=p.currency;}if(p.url)$('wTradeUrl').value=p.url;captureDock();if(p.warnings?.length)setNotice(p.warnings[0])}catch(e){setNotice(e.message)}};
+  for(const id of ['wTradeUrl','wTradeText','wTradePrice','wTradeCurrency'])$(id).oninput=()=>{if(id==='wTradeText')$('wTradePrice').value='';captureDock();resetOutput()};
+  $('wTradeText').onchange=importText;
+  const clearField=id=>{const field=$(id);field.value='';if(id==='wTradeText')$('wTradePrice').value='';captureDock();resetOutput();field.focus()};
+  async function pasteField(id){
+   const field=$(id);try{
+    if(!navigator.clipboard?.readText)throw Error('Clipboard unavailable');
+    let value=await navigator.clipboard.readText();
+    if(!field.isConnected)return;
+    if(!value.trim()){setNotice('Área de transferência vazia. Copie o link ou o anúncio primeiro.');return}
+    if(id==='wTradeUrl'){
+     const link=value.split(/\r?\n/).map(s=>s.trim()).find(s=>/^https?:\/\//i.test(s));if(!link)throw Error('Link não encontrado');
+     try{value=shopOfficialLink(link);if(!value)throw Error()}catch{setNotice('Copie um link oficial de pesquisa do Trade.');return}
+    }
+    field.value=value.trim();if(id==='wTradeText')$('wTradePrice').value='';captureDock();resetOutput();if(id==='wTradeText')importText();
+   }catch(e){if(!field.isConnected)return;field.focus();setNotice(id==='wTradeUrl'&&e.message==='Link não encontrado'?'Copie um link oficial de pesquisa do Trade.':'O navegador não liberou a área de transferência. Toque e segure no campo e escolha Colar.')}
+  }
+  $('wPasteUrl').onclick=()=>pasteField('wTradeUrl');$('wClearUrl').onclick=()=>clearField('wTradeUrl');
+  $('wPasteText').onclick=()=>pasteField('wTradeText');$('wClearText').onclick=()=>clearField('wTradeText');
   $('wOpenLink').onclick=()=>{try{captureDock();const url=shopOfficialLink(dockDraft.url);if(!url)throw Error('Cole um link de pesquisa do Trade.');window.open(url,'_blank','noopener,noreferrer')}catch(e){dockError=e.message;dockRender(b)}};
   $('wAdvanced').onclick=()=>{captureDock();shopModal(dockDraft.slot)};
   $('wCompare').onclick=async()=>{
