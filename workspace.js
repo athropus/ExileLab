@@ -237,22 +237,50 @@
   return shopUrl('Conquerors of Wraeclast',q);
  }
  function captureDock(){if(!$('wTradeSlot'))return;for(const [key,id] of Object.entries({slot:'wTradeSlot',url:'wTradeUrl',text:'wTradeText',price:'wTradePrice',currency:'wTradeCurrency',group:'wTradeGroup'}))if($(id))dockDraft[key]=$(id).value}
- function resultHtml(r){
-  if(!r)return '';const c=r.market.candidates[0],a=r.market.baseline,o=c.output;
+ function marketComparison(r,c,current){
   if(c.error)return '<p class="notice">'+esc(c.error)+'</p>';
-  const fields=[['TotalDPS','DPS'],['EnergyShield','ES'],['Mana','Mana'],['ManaRegenRecovery','Regen/s'],['ManaPerSecondCost','Custo/s'],['SpiritUnreserved','Spirit livre'],['Int','Int'],['Str','For'],['Dex','Des'],['FireResist','Fogo %'],['ColdResist','Gelo %'],['LightningResist','Raio %']];
-  const warnings=[...(r.items?.[0]?.warnings||[]),...shopWarnings(r,c)];
-  for(const k of ['Fire','Cold','Lightning'])if(num(o[k+'Resist'])&&o[k+'Resist']<75)warnings.push('Resistência '+({Fire:'fogo',Cold:'gelo',Lightning:'raio'})[k]+' abaixo de 75%.');
-  return '<div class="w-result"><h3>'+esc(c.name||'Item novo')+'</h3><small>'+esc(r.skillSelection?.name||r.selectedSkill?.name||r.skill||'Grupo '+r.mainGroup)+' · configuração do PoB original</small><table><thead><tr><th></th><th>Atual</th><th>Novo</th><th>Δ</th></tr></thead><tbody>'+fields.map(([k,l])=>{const va=shopNum(a,k),vo=shopNum(o,k),d=va===null||vo===null?null:vo-va;return '<tr><td>'+l+'</td><td>'+fmt(va)+'</td><td>'+fmt(vo)+'</td><td class="'+(!num(d)||!d?'':(k==='ManaPerSecondCost'?d<0:d>0)?'w-go':'w-bad')+'">'+fmtDelta(d)+'</td></tr>'}).join('')+'</tbody></table>'+(warnings.length?'<ul class="notice">'+warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'<p class="muted">Sem alertas detectados pelo motor; confira os requisitos no jogo.</p>')+'</div>';
+  const a=r.market.baseline,o=c.output,x=r.items?.[c.index-1]||{},warnings=[...(x.warnings||[]),...shopWarnings(r,c)];
+  const skill=r.skillSelection?.name||r.selectedSkill?.name||r.skill||'Grupo '+r.mainGroup;
+  const delta=k=>{const v=shopNum(a,k),n=shopNum(o,k);return v===null||n===null?null:n-v};
+  const tone=(d,invert=false)=>d===null||d===0?'trade-neutral':(invert?d<0:d>0)?'trade-good':'trade-bad';
+  const val=(v,s='')=>v===null?'—':fmt(v)+s;
+  const pct=(k)=>{const v=shopNum(a,k),d=delta(k);return v!==null&&v>0&&d!==null?100*d/v:null};
+  const diff=(d,s='')=>d===null?'—':(d>0?'+':'')+fmt(d)+s;
+  const artCard=(label,name,item,price)=>{const art=artFor(item);return '<div class="trade-item-card"><span class="trade-item-label">'+label+'</span>'+itemImg(art,name,slots.find(s=>s[0]===r.market.slot)?.[3]||'◇')+'<strong>'+esc(name)+'</strong>'+(art?'<small>'+esc(art.name)+'</small>':'')+(price?'<span class="trade-price">'+esc(price)+'</span>':'')+'</div>'};
+  const number=x=>{const s=String(x);return Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s)};
+  const listing=(item)=>{const text=String(item?.text||'');const d=text.match(/^DPS\s*:?\s*([\d.,]+)\s*$/im),p=text.match(/^(?:DPS F[ií]sico|Physical DPS)\s*:?\s*([\d.,]+)\s*$/im),e=text.match(/^(?:DPS Elemental|Elemental DPS)\s*:?\s*([\d.,]+)\s*$/im),crit=text.match(/^(?:Chance de Acerto Cr[ií]tico|Critical Hit Chance)\s*:\s*([\d.,]+)%/im),speed=text.match(/^(?:Ataques por segundo|Attacks per Second)\s*:\s*([\d.,]+)/im);return {dps:d?number(d[1]):null,physical:p?number(p[1]):null,elemental:e?number(e[1]):null,crit:crit?number(crit[1]):null,speed:speed?number(speed[1]):null}};
+  const raw=listing(x),old=listing(current);
+  const rawRow=(key,label,suffix='')=>raw[key]!==null||old[key]!==null?'<div class="trade-data-row"><span>'+label+'</span><span>'+val(old[key],suffix)+'</span><b>'+val(raw[key],suffix)+'</b></div>':'';
+  const meter=(k,label)=>{const v=shopNum(a,k),n=shopNum(o,k),d=delta(k),p=pct(k),max=Math.max(v||0,n||0,1);const bar=(x,cls)=>'<div class="trade-track"><span class="'+cls+'" style="width:'+Math.max(0,Math.min(100,(x||0)/max*100))+'%"></span></div>';
+   return '<div class="trade-meter"><div class="trade-meter-title"><span>'+label+'</span><strong class="'+tone(d)+'">'+(p!==null?diff(p,'%'):diff(d))+'</strong></div><div class="trade-bar-label"><span>Equipado</span><b>'+val(v)+'</b></div>'+bar(v,'trade-current-bar')+'<div class="trade-bar-label"><span>Candidato</span><b>'+val(n)+'</b></div>'+bar(n,tone(d))+'</div>'};
+  const row=(k,l,s='',invert=false)=>{const v=shopNum(a,k),n=shopNum(o,k),d=delta(k);if(v===null&&n===null)return '';return '<div class="trade-data-row"><span>'+l+'</span><span>'+val(v,s)+'</span><b>'+val(n,s)+'</b><strong class="'+tone(d,invert)+'">'+diff(d,s==='%'?' p.p.':s)+'</strong></div>'};
+  const group=(title,rows)=>{const body=rows.map(z=>row(...z)).join('');return body?'<section class="trade-metric-group"><h4>'+title+'</h4><div class="trade-data-row trade-data-head"><span></span><span>Atual</span><span>Novo</span><span>Δ</span></div>'+body+'</section>':''};
+  const combat=[['AverageDamage','Dano médio'],['Speed','Usos/s'],['CritChance','Crítico efetivo','%'],['CritMultiplier','Multiplicador crítico','×'],['HitChance','Acerto','%'],['CombinedDPS','DPS combinado'],['FullDPS','DPS total']];
+  const defense=[['EnergyShield','Escudo de energia'],['Life','Vida'],['TotalEHP','Vida efetiva (EHP)'],['FireResist','Fogo','%'],['ColdResist','Gelo','%'],['LightningResist','Raio','%'],['ChaosResist','Caos','%']];
+  const sustain=[['Mana','Mana'],['ManaRegenRecovery','Regeneração/s'],['ManaPerSecondCost','Custo/s','',true],['ManaLeechRateTotal','Roubo de mana/s'],['ManaOnHitRate','Mana por acerto/s'],['SpiritUnreserved','Spirit livre']];
+  const attrib=[['Str','Força'],['Dex','Destreza'],['Int','Inteligência']];
+  for(const k of ['Fire','Cold','Lightning'])if(shopNum(o,k+'Resist')!==null&&o[k+'Resist']<75)warnings.push('Resistência '+({Fire:'fogo',Cold:'gelo',Lightning:'raio'})[k]+' abaixo de 75%.');
+  const checks=[...new Set(warnings)],incomplete=!!(x.warnings?.length||c.unsupported?.length),req=['Str','Dex','Int'].some(k=>shopNum(o,k)!==null&&shopNum(o,'Req'+k)!==null&&o[k]<o['Req'+k]);
+  const reason=[];if(raw.crit===0)reason.push('O anúncio tem 0% de chance crítica na arma. Confira o crítico efetivo da habilidade abaixo.');if(delta('CritChance')<0)reason.push('O crítico efetivo perdeu '+fmt(-delta('CritChance'))+' pontos percentuais.');if(delta('Speed')<0)reason.push('A frequência de uso da habilidade caiu.');if(req)reason.push('Há requisitos de atributos insuficientes no cenário simulado. O requisito pode ser de um item ou gema da build.');if(incomplete)reason.push('A importação é estimada ou tem modificadores não interpretados. Não atribua toda a diferença à arma até conferir os dados.');
+  const rawBody=rawRow('dps','DPS total')+rawRow('physical','DPS físico')+rawRow('elemental','DPS elemental')+rawRow('crit','Crítico na arma','%')+rawRow('speed','Ataques/s');
+  const price=x.price!==''&&x.price!=null?fmt(Number(x.price))+' '+(SHOP_CURRENCY[r.currency]||r.currency||''):'';
+  return '<div class="trade-comparison"><div class="trade-heading"><h3>Impacto na build</h3><small>'+esc(skill)+' · mesmas configurações do PoB2</small></div><div class="trade-items">'+artCard('EQUIPADO',r.market.currentItem||(current?itemName(current):'Equipamento atual'),current,'')+artCard('CANDIDATO',c.name||'Item novo',{text:x.normalized||''},price)+'</div><div class="trade-condition '+(incomplete||req?'trade-caution':'')+'">'+(incomplete||req?'Simulação com ressalvas — confira antes de comprar.':'Resultado calculado pelo PoB2')+'</div>'+meter('TotalDPS','DPS da habilidade')+meter('EnergyShield','Escudo de energia')+
+   (rawBody?'<section class="trade-metric-group trade-raw"><h4>Dados brutos do anúncio</h4><small>Não são o DPS da habilidade. — significa que o dado não foi informado.</small><div class="trade-data-row trade-data-head"><span></span><span>Atual</span><span>Novo</span></div>'+rawBody+'</section>':'')+
+   (reason.length?'<section class="trade-explain"><h4>O que pode explicar a diferença?</h4><ul>'+reason.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul></section>':'')+
+   group('Dano e crítico',combat)+group('Defesas',defense)+group('Mana e Spirit',sustain)+group('Atributos',attrib)+'<details class="trade-details"><summary>Mais métricas do motor</summary>'+group('Afecções e dano máximo suportado',SHOP_METRICS.filter(([k])=>![...combat,...defense,...sustain,...attrib,['TotalDPS']].some(([used])=>used===k)).map(([k,l])=>[k,l,k==='ShockChance'?'%':'']))+'</details>'+
+   (checks.length?'<details class="trade-alerts" open><summary>Alertas da simulação ('+checks.length+')</summary><ul>'+checks.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul></details>':'')+
+   (c.unsupported?.length?'<details class="trade-alerts"><summary>Modificadores sinalizados pelo motor</summary><pre>'+esc(c.unsupported.map(v=>typeof v==='string'?v:JSON.stringify(v)).join('\n'))+'</pre></details>':'')+
+   (x.text?'<details class="trade-details"><summary>Anúncio original</summary><pre>'+esc(x.text)+'</pre></details>':'')+(x.normalized?'<details class="trade-details"><summary>Texto interpretado pelo PoB2</summary><pre>'+esc(x.normalized)+'</pre></details>':'')+'</div>';
  }
+ function resultHtml(r){if(!r)return '';return marketComparison(r,r.market.candidates[0],selectedBuild()?.equipment?.find(i=>i.slot===r.market.slot))}
  function dockRender(b){
   const el=$('wTrade');if(!el)return;
   const current=b?.equipment?.find(i=>i.slot===dockDraft.slot),rows=shopRows(b);
   if(!rows.some(r=>r[0]===dockDraft.slot))dockDraft.slot='Body Armour';
   const groups=b?.skills?calcGroups(b):[];if(!groups.some(g=>String(g.id)===String(dockDraft.group)))dockDraft.group=String(groups.find(g=>/ice strike|golpe de gelo|ataque de gelo/i.test(g.name))?.id||groups.find(g=>g.id===+b?.character?.mainSocketGroup)?.id||groups[0]?.id||'');
-  el.innerHTML='<div class="panel"><div class="row space"><h2>Trade rápido</h2><button id="wAdvanced" class="quiet w-compact">Avançado</button></div>'+
+  el.innerHTML='<div class="panel trade-dock-panel"><div class="row space"><h2>Trade rápido</h2><button id="wAdvanced" class="quiet w-compact">Avançado</button></div>'+
    '<label>Equipamento<select id="wTradeSlot">'+shopOptions(rows.map(x=>x.slice(0,2)),dockDraft.slot)+'</select></label>'+
-   (current?'<small>Equipado: <b>'+esc(itemName(current))+'</b></small>':'')+
+   (current?'<div class="trade-equipped">'+itemImg(artFor(current),itemName(current),slots.find(s=>s[0]===dockDraft.slot)?.[3]||'◇')+'<div><small>Equipado</small><b>'+esc(itemName(current))+'</b></div></div>':'')+
    (groups.length?'<label>Habilidade para comparar<select id="wTradeGroup">'+shopOptions(groups.map(g=>[String(g.id),g.name]),dockDraft.group)+'</select></label><small>Selecione Ice Strike para mapas ou Flicker Strike para o dano de explosão.</small>':'')+
    '<label>Link oficial<input id="wTradeUrl" type="url" placeholder="https://www.pathofexile.com/trade2/…" value="'+esc(dockDraft.url)+'"></label><button id="wOpenLink" class="w-compact">Abrir pesquisa ↗</button>'+
    '<label>Item copiado do Trade ou Overlay<textarea id="wTradeText" rows="4" placeholder="Cole o anúncio em português ou inglês">'+esc(dockDraft.text)+'</textarea></label>'+
@@ -260,6 +288,8 @@
    '<button id="wCompare" class="primary wide" '+(!shopEligible(b)||dockBusy?'disabled':'')+'>'+(dockBusy?'Calculando…':'Comparar com equipado')+'</button>'+
    (!shopEligible(b)?'<small>Importe um snapshot PoB2 com XML original para calcular.</small>':'')+
    '<p class="muted" style="margin:0"><small>Cole o anúncio completo, inclusive preço. O Lab aceita bases e modificadores PT-BR reconhecidos; conversões estimadas exibem alertas. Não acessamos automaticamente anúncios, sessão ou cookies do jogo.</small></p><div id="wDockOutput" aria-live="polite">'+(dockError?'<p class="notice">'+esc(dockError)+'</p>':'')+resultHtml(dockResult)+'</div></div>';
+  bindArt(el);
+  if(!artCatalog&&!artPromise)getArt().then(d=>{if(d&&selectedBuild()===b&&!dockBusy&&el.isConnected){captureDock();dockRender(b)}});
   $('wTradeSlot').onchange=()=>{captureDock();dockResult=null;dockError='';dockRender(b)};
   if($('wTradeGroup'))$('wTradeGroup').onchange=()=>{captureDock();dockResult=null;dockError='';dockRender(b)};
   for(const id of ['wTradeUrl','wTradeText','wTradePrice','wTradeCurrency'])$(id).oninput=()=>{captureDock();if(dockResult){dockResult=null;$('wDockOutput').innerHTML=''}};
@@ -310,6 +340,8 @@
   if(tab==='Equipamentos'){getArt().then(()=>{if(tab==='Equipamentos'&&b===selectedBuild())renderItemRows(b)})}
   dockRender(b);
  }
+ window.exileTradeComparison=marketComparison;
+ window.exileTradeBindArt=bindArt;
  const originalRender=render;
  render=function(){captureDock();const dock=$('wTrade'),shell=$('content')?.parentElement;if(dock&&shell&&dock.parentElement!==shell)shell.append(dock);originalRender();workspaceLayout()};
  render();
