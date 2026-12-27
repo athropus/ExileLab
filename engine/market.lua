@@ -105,7 +105,7 @@ local function uniqueModel(spec)
             end
             if id then
               local count=0
-              local variant=raw:gsub("[^\\r\\n]+",function(value)
+              local variant=raw:gsub("[^\r\n]+",function(value)
                 if value==item.baseName then count=count+1;return spec.baseType end
                 return value
               end)

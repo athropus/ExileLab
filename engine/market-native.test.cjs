@@ -45,7 +45,16 @@ async function main(){
     {name:'The Sentry',baseType:'Gothic Quarterstaff'}
   ]}});
   console.log("Native weapon models", JSON.stringify(weapons.market.candidates.map(x=>x.error||x.baseName)));
+  assert.deepEqual(weapons.market.candidates.map(x=>x.baseName),['Long Quarterstaff','Runeforged Long Quarterstaff','Runemastered Long Quarterstaff','Gothic Quarterstaff']);
   assert.ok(weapons.market.candidates.every(x=>x.output));
+  assert.equal(r.market.weaponSet,1);
+  assert.deepEqual(first.issues,[]);
+  assert.deepEqual(first.unsupported,[]);
+  assert.equal(first.lines.implicit,1);
+  assert.equal(first.lines.explicit,2);
+  assert.equal(r.skillSelection.weaponSet,1);
+  assert.ok(r.skillSelection.flags.attack);
+  console.log('Native ring comparison', JSON.stringify({before:r.market.baseline.CombinedDPS,after:first.output.CombinedDPS,issues:first.issues,counts:first.lines}));
   for(const statSet of [2,3]){
     const selection={active:1,statSet};
     const sim=await run({...options,selection,market:{slot,audit:true,items:[ring]}});
