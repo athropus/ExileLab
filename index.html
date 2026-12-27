@@ -664,11 +664,88 @@ function shopOfficialLink(value){
  if(!String(value||'').trim())return '';
  try{const u=new URL(String(value).trim());if(u.protocol!=='https:'||!['www.pathofexile.com','pathofexile.com','br.pathofexile.com'].includes(u.hostname)||u.username||u.password||u.port||!/^\/trade2\/search\//.test(u.pathname))throw Error();return u.href}catch{throw Error('Use um link de pesquisa do comércio oficial de PoE2.')}
 }
-function shopCurrencyKey(v){return ({ex:'exalted',exalted:'exalted','exalted orb':'exalted',c:'chaos',chaos:'chaos','chaos orb':'chaos',div:'divine',divine:'divine','divine orb':'divine'})[String(v||'').toLowerCase().trim()]||''}
+function shopCurrencyKey(v){return ({ex:'exalted',exalted:'exalted','exalted orb':'exalted',exaltado:'exalted','orbe exaltado':'exalted',c:'chaos',chaos:'chaos','chaos orb':'chaos',caos:'chaos','orbe do caos':'chaos',div:'divine',divine:'divine','divine orb':'divine',divino:'divine','orbe divino':'divine'})[String(v||'').toLowerCase().trim()]||''}
+// PT-BR / English mobile Trade text. Only convert supported bases and recognized lines.
+// Preserve the raw listing and flag inferred rarity/augment classification.
+function shopNormalize(s){return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()}
+const SHOP_MOBILE_BASES={
+ 'cajado dos sonhos':{name:'Dreaming Quarterstaff',implicit:'50% increased Broken Stance Magnitude',cls:'Quarterstaves'},
+ 'dreaming quarterstaff':{name:'Dreaming Quarterstaff',implicit:'50% increased Broken Stance Magnitude',cls:'Quarterstaves'},
+ 'smooth quarterstaff':{name:'Smooth Quarterstaff',implicit:'50% increased Broken Stance Magnitude',cls:'Quarterstaves'}
+};
+function shopMobileMod(line){
+ const original=line.trim(),s=shopNormalize(original).replace(/[.,](?=\d+%)/g,'.').replace(/\.$/,'');
+ const n='(\\d+(?:[.,]\\d+)?)';
+ const rules=[
+  ['^adiciona(?: de)? '+n+' a '+n+' (?:de )?dano(?:s)? (?:de )?(frio|gelo|eletrico|raio|fogo|fisico|caos)$',m=>'Adds '+m[1]+' to '+m[2]+' '+({frio:'Cold',gelo:'Cold',eletrico:'Lightning',raio:'Lightning',fogo:'Fire',fisico:'Physical',caos:'Chaos'})[m[3]]+' Damage'],
+  ['^aumento de '+n+'% no dano fisico$',m=>m[1]+'% increased Physical Damage'],
+  ['^aumento de '+n+'% no dano elemental com ataques$',m=>m[1]+'% increased Elemental Damage with Attacks'],
+  ['^aumento de '+n+'% na magnitude da postura quebrada$',m=>m[1]+'% increased Broken Stance Magnitude'],
+  ['^vinculado: aumenta em '+n+'% o efeito de armadura totalmente quebrada$',m=>'Bonded: '+m[1]+'% increased effect of Fully Broken Armour'],
+  ['^requisitos de atributos reduzidos em '+n+'%$',m=>m[1]+'% reduced Attribute Requirements'],
+  ['^sanguessugas representam '+n+'% do dano fisico em vida$',m=>'Leeches '+m[1].replace(',','.')+'% of Physical Damage as Life'],
+  ['^sanguessugas representam '+n+'% do dano fisico em mana$',m=>'Leeches '+m[1].replace(',','.')+'% of Physical Damage as Mana'],
+  ['^'+n+'% de aumento na chance de acerto critico$',m=>m[1]+'% increased Critical Hit Chance'],
+  ['^aumento de '+n+'% na chance de acerto critico$',m=>m[1]+'% increased Critical Hit Chance'],
+  ['^aumento de '+n+'% na velocidade de ataque$',m=>m[1]+'% increased Attack Speed'],
+  ['^'+n+'% de aumento na velocidade de ataque$',m=>m[1]+'% increased Attack Speed']
+ ];
+ for(const [rx,fn] of rules){const m=s.match(new RegExp(rx,'i'));if(m)return fn(m)}
+ // Only recognize known English forms; never silently remove unrecognized lines.
+ if(/^(?:Adds \d+(?:\.\d+)? to \d+(?:\.\d+)? (?:Physical|Cold|Lightning|Fire|Chaos) Damage|\d+(?:\.\d+)?% increased (?:Physical Damage|Elemental Damage with Attacks|Critical Hit Chance|Attack Speed|Broken Stance Magnitude)|Bonded: \d+(?:\.\d+)?% increased effect of Fully Broken Armour|\d+(?:\.\d+)?% reduced Attribute Requirements|Leeches \d+(?:\.\d+)?% of Physical Damage as (?:Life|Mana))$/i.test(original))return original;
+ throw Error('Modificador ainda não reconhecido: '+original+'. Não calculamos ignorando atributos.');
+}
+function shopMobileItem(lines){
+ let rarity='',cls='',name='',base=null,bi=-1,quality=null,level=null,req='',corrupted=false,props=[],mods=[],sockets='',started=false;
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i],s=shopNormalize(line);
+  const m=line.match(/^(?:Rarity|Raridade)\s*:\s*(.+)$/i);
+  if(m){rarity=({rare:'Rare',raro:'Rare',rara:'Rare',magic:'Magic',magico:'Magic',magica:'Magic',unique:'Unique',unico:'Unique',unica:'Unique',normal:'Normal'})[shopNormalize(m[1])]||'';if(!rarity)throw Error('Raridade não reconhecida.');continue}
+  if(/^(?:Item Class|Classe do Item)\s*:/i.test(line))continue;
+  if(SHOP_MOBILE_BASES[s]){base=SHOP_MOBILE_BASES[s];bi=i;name=lines[i-1]||'';break}
+ }
+ if(!base)throw Error('Base ainda não reconhecida no texto copiado. Envie o nome da base para ampliarmos o importador.');
+ if(!name||/^(?:rarity|raridade|item class|classe do item)\s*:/i.test(name))throw Error('Nome do equipamento ausente.');
+ cls=base.cls;
+ for(const line of lines.slice(bi+1)){
+  const s=shopNormalize(line);let m;
+  if(/^(?:bastao|cajado|quarterstaff|quarterstaves|--------+)$/.test(s))continue;
+  if((m=s.match(/^(?:qualidade|quality)\s*:\s*\+?(\d+)%/))){quality=+m[1];continue}
+  if((m=s.match(/^(?:nivel do item|item level)\s*:\s*(\d+)$/))){level=+m[1];continue}
+  if((m=s.match(/^(?:danos? fisicos?|physical damage)\s*:\s*(\d+\s*[-–]\s*\d+)$/))){props.push('Physical Damage: '+m[1].replace(/\s/g,'').replace('–','-'));continue}
+  if((m=s.match(/^(?:dano elemental|elemental damage)\s*:\s*([\d,\s\-–]+)$/))){props.push('Elemental Damage: '+m[1].replace(/–/g,'-'));continue}
+  if((m=s.match(/^(?:chance de acerto critico|critical hit chance)\s*:\s*(\d+(?:[.,]\d+)?)%$/))){props.push('Critical Hit Chance: '+m[1].replace(',','.')+'%');continue}
+  if((m=s.match(/^(?:ataques por segundo|attacks per second)\s*:\s*(\d+(?:[.,]\d+)?)$/))){props.push('Attacks per Second: '+m[1].replace(',','.'));continue}
+  if((m=s.match(/^(?:solicitar|requer|requires|requisitos)\s*:\s*(?:nivel|level)\s+(\d+)(.*)$/))){let tail=m[2].replace(/\s*,\s*/g,', ').replace(/\s+$/, '').replace(/\b(dex|des|int|str|for)\b/gi,v=>({dex:'Dex',des:'Dex',int:'Int',str:'Str',for:'Str'})[v.toLowerCase()]);if(tail&&!/^(?:, \d+ (?:Dex|Str|Int))*$/.test(tail))throw Error('Requisitos não reconhecidos: '+line);req='Requires: Level '+m[1]+tail;continue}
+  if((m=s.match(/^(?:sockets|encaixes)\s*:\s*(.*)$/))){if(!/^[s\s-]+$/i.test(m[1]))throw Error('Formato de encaixes não reconhecido.');sockets='Sockets: '+m[1].toUpperCase();continue}
+  if(/^(?:corrompido|corrupted)$/.test(s)){corrupted=true;continue}
+  mods.push(shopMobileMod(line));
+ }
+ if(level===null||quality===null||!req||!props.some(x=>x.startsWith('Physical Damage:'))||!props.some(x=>x.startsWith('Critical Hit Chance:'))||!props.some(x=>x.startsWith('Attacks per Second:')))throw Error('O anúncio não contém todas as propriedades necessárias: qualidade, nível, requisitos, dano, crítico e velocidade.');
+ const ii=mods.findIndex(x=>shopNormalize(x)===shopNormalize(base.implicit));
+ if(ii<0)throw Error('O modificador implícito da base não foi encontrado. Copie o anúncio completo.');
+ const rune=mods.slice(0,ii),explicit=mods.slice(ii+1);
+ if(rune.some(x=>!/^(?:Adds \d+ to \d+ (?:Cold|Lightning|Fire|Physical) Damage|\d+% increased Physical Damage|Bonded: \d+% increased effect of Fully Broken Armour)$/i.test(x)))throw Error('Não foi possível separar os modificadores de runa do anúncio.');
+ if(explicit.some(x=>/^Bonded:/i.test(x)))throw Error('Modificador vinculado fora do grupo de runas. Copie o anúncio completo.');
+ if(!rarity){if(explicit.length!==6)throw Error('Raridade ausente. Inclua Raridade: Raro, Único ou Mágico antes do nome.');rarity='Rare'}
+ const warnings=['Importação de anúncio sem cabeçalhos completos: verifique raridade, origem dos afixos e runas. Simulação estimada.'];
+ if(rune.length&&!sockets)warnings.push('Encaixes não informados: modificadores de runa reconhecidos pelo grupo anterior ao implícito; quantidade e identidade das runas não confirmadas.');
+ const blocks=[['Item Class: '+cls,'Rarity: '+rarity,name,base.name],['Quality: +'+quality+'%',...props],[req],...(sockets?[[sockets]]:[]),['Item Level: '+level],...(rune.length?[rune.map(x=>x+' (rune)')]:[]),[base.implicit+' (implicit)'],explicit,...(corrupted?[['Corrupted']]:[])];
+ return {normalized:blocks.filter(x=>x.length).map(x=>x.join('\n')).join('\n--------\n'),warnings};
+}
 function shopOfferFromText(raw){
- const text=String(raw||'').trim(); if(text.length>16000||!/^\s*(?:Item Class:[^\n]*\r?\n)?Rarity:/i.test(text))throw Error('Cole o texto completo do item em inglês.');
- const m=text.match(/^(?:~(?:b\/o|price)|Price\s*:)\s*(\d+(?:[.,]\d+)?)\s+(exalted(?: orb)?|chaos(?: orb)?|divine(?: orb)?|div|ex|c)\s*$/im);
- return {text,price:m?String(Number(m[1].replace(',','.'))):'',currency:m?shopCurrencyKey(m[2]):'',url:''};
+ const text=String(raw||'').trim();if(!text||text.length>16000)throw Error('Cole o texto completo de um equipamento.');
+ let price='',currency='',url='';const lines=[];
+ for(const rawLine of text.split(/\r?\n/)){const line=rawLine.trim();if(!line)continue;
+ const m=line.match(/^(?:~(?:b\/o|price)|Price\s*:|Preço\s*:)\s*(\d+(?:[.,]\d+)?)\s+(.+)$/i);
+ if(m){const cur=shopCurrencyKey(m[2]);if(!cur)throw Error('Moeda não reconhecida: '+m[2]);price=String(Number(m[1].replace(',','.')));currency=cur;continue}
+ if(/^https?:\/\//i.test(line)){url=shopOfficialLink(line);continue}
+ if(/^(?:DPS(?:\s+(?:F[ií]sico|Elemental|Physical))?|Physical DPS|Elemental DPS)\s*:?\s*[\d.,]+$/i.test(line))continue;
+ lines.push(line);
+ }
+ const normalized=lines.join('\n');
+ if(/^\s*(?:Item Class:[^\n]*\n)?Rarity:/i.test(normalized)&&/\n--------\n/.test(normalized))return {text,normalized,price,currency,url,warnings:[]};
+ const p=shopMobileItem(lines);return {text,price,currency,url,...p};
 }
 function shopOfferBatch(raw,currency){
  if(typeof raw!=='string'||raw.length>145000)throw Error('Limite de 8 ofertas por importação.');
@@ -678,7 +755,7 @@ function shopOfferBatch(raw,currency){
    if(!Array.isArray(arr))throw Error('JSON deve conter uma lista de itens.');
    arr=arr.map(x=>{let y=shopOfferFromText(x.text??x.item_string);const price=x.price??x.amount;
     if(price!=null&&price!==''){y.price=String(price);y.currency=shopCurrencyKey(x.currency)||y.currency;if(!y.currency)throw Error('Informe a moeda de cada preço no JSON.') }
-    y.url=shopOfficialLink(x.url??x.link??'');return y});
+    y.url=shopOfficialLink(x.url??x.link??y.url??'');return y});
  }else{
    // Repeated Ctrl+C blocks, separated by a new item header, or by ---ITEM---.
    const chunks=content.split(/\n\s*---ITEM---\s*\n|\n(?=Item Class:\s|Rarity:\s)/i).filter(Boolean);
@@ -701,7 +778,7 @@ function shopBudgetCandidates(items,d){
    const raw=x.price===''?v.price:x.price;
    const price=raw===''?null:Number(raw);
    if(price!==null&&(!Number.isFinite(price)||price<=0))throw Error('Informe um preço maior que zero.');
-   const item={text:x.text.trim(),price:price===null?'':String(price),url:shopOfficialLink(x.url)};
+   const item={text:x.text.trim(),normalized:v.normalized,warnings:v.warnings,price:price===null?'':String(price),url:shopOfficialLink(x.url||v.url)};
    if(cap!==null&&(price===null||price>cap)){excluded.push(item);continue}
    included.push(item);
  }
@@ -718,20 +795,20 @@ function shopCompare(){
  '<div class="market-control"><label>Prioridade do ranking<select id="shopGoal">'+shopOptions(Object.entries(SHOP_GOALS),d.goal)+'</select></label><small>O Lab recalcula cada oferta com seu equipamento atual. Só inclui preços dentro do limite, quando informado.</small></div>'+
  '<div class="market-mod-header"><h3>Ofertas importadas <span class="muted">('+count+'/8)</span></h3><button id="shopAdd" class="quiet">＋ Adicionar oferta</button></div>'+
  '<div class="market-dual"><button id="shopBatch" class="wide">Colar várias ofertas</button>'+(d.url?'<a class="shop-link" target="_blank" rel="noopener noreferrer" href="'+esc(d.url)+'">Abrir pesquisa no Trade ↗</a>':'<button id="shopFind" class="wide">Voltar aos filtros</button>')+'</div>'+
- '<small class="muted">As ofertas são importadas por você do comércio oficial. Os filtros de afixos são aplicados na pesquisa do Trade. Cole o item em inglês, confirme seu preço e, se disponível, o link da oferta.</small>'+
+ '<small class="muted">As ofertas são importadas por você do comércio oficial. Os filtros de afixos são aplicados na pesquisa do Trade. Cole o anúncio em português ou inglês; confirme seu preço e, se disponível, o link da oferta.</small>'+
  '<div class="market-candidates">'+d.items.map((x,i)=>'<section class="market-control"><div class="market-section-title"><h3>Oferta '+(i+1)+'</h3>'+(d.items.length>1?'<button class="quiet" data-shop-remove="'+i+'">Remover</button>':'')+'</div><textarea rows="3" aria-label="Texto da oferta '+(i+1)+'" data-shop-text="'+i+'" placeholder="Cole aqui o item copiado">'+esc(x.text)+'</textarea><div class="market-offer-fields"><label>Preço ('+esc(SHOP_CURRENCY[d.currency])+')<input type="number" min="0.01" step="any" data-shop-cost="'+i+'" value="'+esc(x.price)+'"></label><label>Link da oferta (opcional)<input type="url" data-shop-url="'+i+'" value="'+esc(x.url||'')+'" placeholder="https://www.pathofexile.com/trade2/search/…"></label></div></section>').join('')+'</div>'+
  '<details id="shopScenario" class="market-extra"><summary>Configuração da simulação</summary><div class="market-fields"><label>Habilidade<select id="shopGroup">'+shopOptions(groups.map(g=>[String(g.id),g.name]),String(d.group))+'</select></label><label>Alvo<select id="shopTarget">'+shopOptions([['None','Monstro comum'],['Boss','Chefe padrão'],['inherit','Herdar PoB']],d.target)+'</select></label><label>Nível do alvo<input id="shopLevel" type="number" min="1" max="85" value="'+esc(d.level)+'"></label></div></details><button id="shopAnalyze" class="primary wide" '+(!eligible?'disabled':'')+'>Classificar melhores ofertas</button>'+(!eligible?'<p class="notice">Importe o XML original do PoB2 sem edições manuais para recalcular.</p>':'')+'<button id="shopHistory" class="quiet wide">Histórico de comparações</button></div>');
  function capture(){for(const [id,key] of [['shopCompareBudget','price'],['shopCompareCurrency','currency'],['shopGroup','group'],['shopGoal','goal'],['shopTarget','target'],['shopLevel','level']])if($(id))d[key]=$(id).value;d.items.forEach((x,i)=>{x.text=document.querySelector('[data-shop-text="'+i+'"]').value;x.price=document.querySelector('[data-shop-cost="'+i+'"]').value;x.url=document.querySelector('[data-shop-url="'+i+'"]').value})}
  shopBindTabs('compare',capture);
  $('shopCompareSlot').onchange=()=>{const s=$('shopCompareSlot').value;capture();shopSlotChange(d,s);shopCompare()};
  $('shopCompareCurrency').onchange=()=>{const prior=d.currency;capture();if(prior!==d.currency){d.items.forEach(x=>x.price='');d.url=''}shopCompare()};
- for (const el of document.querySelectorAll('[data-shop-text]'))el.onchange=()=>{try{const x=shopOfferFromText(el.value);const i=+el.dataset.shopText;if(x.currency===d.currency&&!document.querySelector('[data-shop-cost="'+i+'"]').value)document.querySelector('[data-shop-cost="'+i+'"]').value=x.price}catch{}};
+ for (const el of document.querySelectorAll('[data-shop-text]'))el.onchange=()=>{try{const x=shopOfferFromText(el.value);const i=+el.dataset.shopText;if(x.currency===d.currency&&!document.querySelector('[data-shop-cost="'+i+'"]').value)document.querySelector('[data-shop-cost="'+i+'"]').value=x.price;if(x.url&&!document.querySelector('[data-shop-url="'+i+'"]').value)document.querySelector('[data-shop-url="'+i+'"]').value=x.url}catch{}};
  if($('shopFind'))$('shopFind').onclick=()=>{capture();shopModal()};
- $('shopBatch').onclick=()=>{capture();showModal('Importar ofertas em lote','Mercado','<div class="market-shell"><button id="shopBatchBack" class="quiet market-back">‹ Voltar</button><p class="muted">Cole até 8 itens completos copiados do Trade, um após o outro, ou uma lista JSON com texto, preço, moeda e link. Os preços serão extraídos quando presentes.</p><textarea id="shopBatchText" rows="10" placeholder="Item Class: ... / Rarity: ..."></textarea><button id="shopBatchConfirm" class="primary wide">Importar ofertas</button><small>A importação substitui as ofertas desta sessão. Não consulta o Trade diretamente.</small></div>');$('shopBatchBack').onclick=()=>shopCompare();$('shopBatchConfirm').onclick=()=>{try{d.items=shopOfferBatch($('shopBatchText').value,d.currency);shopCompare()}catch(e){fail(e.message)}}};
+ $('shopBatch').onclick=()=>{capture();showModal('Importar ofertas em lote','Mercado','<div class="market-shell"><button id="shopBatchBack" class="quiet market-back">‹ Voltar</button><p class="muted">Cole até 8 itens completos copiados do Trade, separados por ---ITEM--- (PT-BR), ou uma lista JSON com texto, preço, moeda e link. Os preços serão extraídos quando presentes.</p><textarea id="shopBatchText" rows="10" placeholder="Item Class: ... / Rarity: ..."></textarea><button id="shopBatchConfirm" class="primary wide">Importar ofertas</button><small>A importação substitui as ofertas desta sessão. Não consulta o Trade diretamente.</small></div>');$('shopBatchBack').onclick=()=>shopCompare();$('shopBatchConfirm').onclick=()=>{try{d.items=shopOfferBatch($('shopBatchText').value,d.currency);shopCompare()}catch(e){fail(e.message)}}};
  $('shopAdd').onclick=()=>{capture();if(d.items.length>=8)return fail('Limite de 8 ofertas.');d.items.push({text:'',price:'',url:''});shopCompare()};
  document.querySelectorAll('[data-shop-remove]').forEach(el=>el.onclick=()=>{capture();d.items.splice(Number(el.dataset.shopRemove),1);shopCompare()});
  $('shopHistory').onclick=()=>{capture();shopHistory()};
- $('shopAnalyze').onclick=async()=>{capture();if(shopBusy)return;try{const {included:items,excluded}=shopBudgetCandidates(d.items,d);const r=await shopRequest(b,d,{items:items.map(x=>x.text.replace(/^(?:~(?:b\/o|price)|Price\s*:)[^\n]*$/gim,'').trim())},'Classificando ofertas');const record={at:new Date().toISOString(),build:buildLabel(b),hash:r.buildHash,engine:r.engine,selectedSkill:r.skillSelection,scenario:r.requested,goal:d.goal,currency:d.currency,priceLimit:d.price,excludedCount:excluded.length,searchUrl:d.url,market:r.market,items:items.map(x=>({...x})),xml:b.originalXML};d.result=record;state.marketHistory=[...(Array.isArray(state.marketHistory)?state.marketHistory:[]),record].slice(-6);save();shopResult(record)}catch(e){shopCompare();fail(e.message)}};
+ $('shopAnalyze').onclick=async()=>{capture();if(shopBusy)return;try{const {included:items,excluded}=shopBudgetCandidates(d.items,d);const r=await shopRequest(b,d,{items:items.map(x=>x.normalized)},'Classificando ofertas');const record={at:new Date().toISOString(),build:buildLabel(b),hash:r.buildHash,engine:r.engine,selectedSkill:r.skillSelection,scenario:r.requested,goal:d.goal,currency:d.currency,priceLimit:d.price,excludedCount:excluded.length,searchUrl:d.url,market:r.market,items:items.map(x=>({...x})),xml:b.originalXML};d.result=record;state.marketHistory=[...(Array.isArray(state.marketHistory)?state.marketHistory:[]),record].slice(-6);save();shopResult(record)}catch(e){shopCompare();fail(e.message)}};
 }
 function shopQuery(d){
  if(!d.league.trim()||d.league.length>80)throw Error('Informe a liga.');
@@ -802,7 +879,7 @@ function shopWarnings(r,c){
 function shopResult(r,sort='score',limit=5){
  const price=c=>{const v=r.items[c.index-1]?.price;return v===''||v==null?null:Number(v)};
  const rank=c=>sort==='price'?-(price(c)??Infinity):sort==='value'?(price(c)>0?c.score/price(c):-Infinity):sort==='dps'?(shopNum(c.output,'TotalDPS')??-Infinity):sort==='freeze'?(shopNum(c.output,'FreezeBuildupAvg')??-Infinity):sort==='shock'?(shopNum(c.output,'ShockChance')??-Infinity):sort==='es'?(shopNum(c.output,'EnergyShield')??-Infinity):(c.score??-Infinity);
- const base=r.market.baseline,cs=r.market.candidates.map(c=>{if(c.error)return {...c,warnings:['Cálculo não realizado'],score:null};return {...c,score:shopScore(base,c.output,r.goal),warnings:shopWarnings(r,c)}}).sort((a,b)=>Number(!!a.error)-Number(!!b.error)||Number(a.warnings.length>0)-Number(b.warnings.length>0)||(rank(b)-rank(a)||0));
+ const base=r.market.baseline,cs=r.market.candidates.map(c=>{if(c.error)return {...c,warnings:['Cálculo não realizado'],score:null};return {...c,score:shopScore(base,c.output,r.goal),warnings:[...(r.items?.[c.index-1]?.warnings||[]),...shopWarnings(r,c)]}}).sort((a,b)=>Number(!!a.error)-Number(!!b.error)||Number(a.warnings.length>0)-Number(b.warnings.length>0)||(rank(b)-rank(a)||0));
  const signed=n=>(n>0?'+':'')+fmt(n);
  const delta=(k,o)=>{const a=shopNum(base,k),v=shopNum(o,k);return a!==null&&v!==null?v-a:null};
  const row=(k,label,o)=>{const a=shopNum(base,k),b=shopNum(o,k),d=delta(k,o);return '<tr><td>'+esc(label)+'</td><td>'+fmt(a)+'</td><td>'+fmt(b)+'</td><td class="'+(d===null||d===0?'':(k==='ManaPerSecondCost'?(d<0?'good':'bad'):(d>0?'good':'bad')))+'">'+(d===null?'—':signed(d))+'</td></tr>'};
