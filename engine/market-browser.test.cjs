@@ -48,6 +48,12 @@ async function test(){
     assert.equal(await p.locator('#mkResults article').count(),2);
     assert.equal(await p.locator('#mkResults .mk-review').count(),1);
     assert.match(await p.innerText('.mk-summary'),/Fourth Strike/);
+    const href=await p.locator('article:not(.mk-review) a').first().getAttribute('href');
+    assert.ok(href.startsWith('https://www.pathofexile.com/trade2/search/poe2/Test%20League/'));
+    const query=JSON.parse(require('node:zlib').gunzipSync(Buffer.from(href.split('/').at(-1),'base64url')));
+    assert.equal(query.name,'Andvarius');
+    assert.equal(query.type,'Gold Ring');
+    assert.equal(query.filters.trade_filters.filters.price.max,1.5);
     await p.locator('article:not(.mk-review) summary').first().click();
     assert.ok(await p.locator('#mkResults table tr').count()>10);
     for(const [width,height] of [[320,710],[360,800],[390,844],[768,1024],[1440,900]]){
@@ -63,6 +69,19 @@ async function test(){
       assert.ok(size.dims.every(([,client,scroll])=>client>0&&scroll-client<=1));
       assert.ok(size.tap>=44);
     }
+    await p.selectOption('#mkMode','file');
+    const offer={id:'synthetic',slot:'Ring 1',category:'accessory.ring',available:true,observedAt:new Date().toISOString(),
+      price:{amount:'1,25',currency:'divine'},url:'https://www.pathofexile.com/trade2/search/poe2/Test%20League/test',
+      item:{name:'Dawn Band',baseType:'Gold Ring',rarity:'RARE',itemLevel:80,quality:0,requirements:{level:30},sockets:0,
+        augments:[],corrupted:false,mirrored:false,complete:true,mods:[{kind:'implicit',lines:['10% increased Rarity of Items found']},
+          {kind:'explicit',lines:['Adds 9 to 23 Lightning Damage to Attacks','+30 to maximum Mana']}]}};
+    const batch={schema:'exilelab/listings/1',realm:'poe2',league,treeVersion:'1_0',listings:[offer,null]};
+    await p.setInputFiles('#mkFile',{name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(batch))});
+    await p.click('#mkSearch');
+    await p.waitForSelector('#mkResults article',{timeout:42000});
+    assert.match(await p.innerText('#mkStatus'),/1 no ranking/);
+    assert.match(await p.innerText('#mkResults'),/Descartados \(1\)/);
+    assert.match(await p.innerText('#mkResults article'),/Abrir pesquisa original/);
     await p.selectOption('#mkSlot','Weapon 1');
     assert.equal(await p.inputValue('#mkCategory'),'weapon.warstaff');
     assert.equal(await p.locator('#mkResults article').count(),0);

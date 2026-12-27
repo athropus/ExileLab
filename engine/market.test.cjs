@@ -22,7 +22,7 @@ const json=(value,headers={})=>new Response(JSON.stringify(value),{headers:{'con
 const run=rows=>M.normalizeFeed({...feed,listings:rows},q,fx,testHost,now);
 test('preços com vírgula e ponto, sem milhares ou valores inválidos',()=>{
   for(const x of ['1.25','1,25',1.25])assert.equal(M.amount(x),1.25);
-  for(const x of ['1.234,56','0','',-2,'1e9','Infinity',null,NaN,{}])assert.throws(()=>M.amount(x));
+  for(const x of ['1.234,56','0','',-2,'1e9','Infinity',null,NaN,{},[1]])assert.throws(()=>M.amount(x));
 });
 test('câmbio exige moeda, liga e horário e preserva moeda idêntica',()=>{
   const p={amount:200,currency:'exalted'};
@@ -82,6 +82,12 @@ test('erros parciais, duplicata, preço acima do teto, idade do anúncio e níve
   const rows=[offer,offer,{...offer,id:'over',price:{amount:201,currency:'exalted'}},{...offer,id:'old',observedAt:'2020-01-01T00:00:00Z'},
     {...offer,id:'foreign',slot:'Helmet'},{...offer,id:'lvl',item:{...item,requirements:{level:81}}},{...offer,id:'ok',price:{amount:200,currency:'exalted'}}];
   const r=run(rows);assert.equal(r.accepted.length,2);assert.equal(r.accepted[1].cost,2);assert.equal(r.rejected.length,5);
+});
+test('exige horário com fuso e descarta dados alheios ao contrato',()=>{
+  const batch=run([{...offer,observedAt:'2026-01-01'}, {...offer,price:{...offer.price,account:'private'},
+    item:{...item,requirements:{level:30,token:'private'}}}]);
+  assert.equal(batch.rejected.length,1);assert.equal(batch.accepted.length,1);
+  assert.ok(!JSON.stringify(batch).includes('private'));
 });
 test('recusa versão, liga, jogo e lote inválidos',()=>{
   for(const p of [{treeVersion:'0_5'},{league:'HC'},{realm:'poe1'},{listings:Array(41).fill(offer)}])

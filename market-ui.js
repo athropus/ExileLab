@@ -250,7 +250,9 @@
               if(x.level>q.maxLevel||x.corrupted||x.variant){
                 rejected.push(x.name+' · nível ou variante sem modelo seguro.');continue;
               }
-              const cost=M.converted({amount:x.value,currency:fx.primary},q.currency,fx,q.league);
+              let cost;
+              try{cost=M.converted({amount:x.value,currency:fx.primary},q.currency,fx,q.league)}
+              catch(e){rejected.push(x.name+' · '+e.message);continue}
               if(q.cap&&cost>q.cap){rejected.push(x.name+' · preço de referência acima do teto.');continue}
               pool.push({name:x.name,base:x.baseType,model:true,cost,count:x.count});
             }
@@ -263,7 +265,7 @@
               const file=$('mkFile').files[0];
               if(!file||file.size>1100000)throw Error('Escolha um arquivo de ofertas de até 1,1 MB.');
               const feed=JSON.parse(await file.text());
-              if(feed.listings?.some(x=>x.price?.currency!==q.currency)){
+              if(Array.isArray(feed?.listings)&&feed.listings.some(x=>x?.price?.currency!==q.currency)){
                 try{fx=await request(url,signal)}catch{warn.push('Sem câmbio. Apenas preços na moeda selecionada são aceitos.')}
               }
               batch=M.normalizeFeed(feed,q,fx,null);
@@ -314,7 +316,10 @@
               (q.mode==='unique'?'<small>Modelos teóricos ordenados por impacto. A seleção inicial prioriza as referências com mais observações.</small>':'')+
               ranked.map((x,i)=>card(x,i,q)).join('')+
               (at<pool.length?'<button id="mkMore" type="button">Simular mais '+Math.min(16,pool.length-at)+' itens</button>':'');
-            if($('mkMore'))$('mkMore').onclick=()=>simulate().catch(error);
+            if($('mkMore')){
+              $('mkMore').disabled=$('mkSearch').disabled;
+              $('mkMore').onclick=()=>simulate().catch(error);
+            }
           };
           const simulate=async()=>{
             if(!valid()||signal.aborted)return;
@@ -324,6 +329,16 @@
             try{
               while(at<end){
                 const chunk=pool.slice(at,Math.min(at+8,end));
+                if(q.mode==='unique'&&window.CompressionStream){
+                  const query=shopQuery({...shopNew(b,q.slot),category:q.category,league:q.league,price:q.cap??'',
+                    currency:q.currency,maxLevel:q.maxLevel,rarity:'unique'});
+                  await Promise.all(chunk.map(async x=>{
+                    try{
+                      x.url=await shopUrl(q.league,{...query,name:x.name,type:x.base});
+                      x.linkLabel='Pesquisar este único no Trade';
+                    }catch{/* An optional search link must never block the simulation. */}
+                  }));
+                }
                 status('PoB2 · simulando '+(at+1)+' a '+(at+chunk.length)+' de '+pool.length+'…');
                 const market={slot:q.slot,audit:true,...(q.mode==='unique'?{models:chunk.map(x=>({name:x.name,baseType:x.base}))}:{items:chunk.map(x=>x.raw)})};
                 const r=await request('/api/calculate',signal,{...body,market});
@@ -343,7 +358,10 @@
                 at+=chunk.length;
                 draw();
               }
-            }finally{if(valid()){$('mkSearch').disabled=false;$('mkStop').hidden=true}}
+            }finally{if(valid()){
+              $('mkSearch').disabled=false;$('mkStop').hidden=true;
+              if($('mkMore'))$('mkMore').disabled=signal.aborted;
+            }}
           };
           const error=e=>{if(valid()){
             status((rows.length?'Parcial. ':'')+(signal.aborted?'Consulta cancelada.':e.name==='TimeoutError'?'Tempo esgotado. Tente novamente.':e.message));

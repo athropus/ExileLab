@@ -33,6 +33,7 @@
     throw Error('Arquivo grande demais para restauração integral. Não encontrei a build atual no início do backup.');
   }
   function amount(v){
+    assert(typeof v==='string'||typeof v==='number','Preço inválido.');
     const s=String(v??'').trim();
     assert(/^\d{1,9}(?:[,.]\d{1,6})?$/.test(s)&&Number(s.replace(',','.'))>0,'Preço inválido. Use um valor positivo sem separador de milhar.');
     return Number(s.replace(',','.'));
@@ -98,7 +99,8 @@
     const raw=lines.join('\n');
     assert(raw.length<=16000,'Item acima do limite do motor.');
     return {raw,name,base,expected:{quality,sockets,rarity:item.rarity,corrupted:item.corrupted,mirrored:item.mirrored,
-      requirements:req,counts:Object.fromEntries(groups.map(k=>[k,by[k].length]))}};
+      requirements:Object.fromEntries(['level',...attrs].filter(k=>req[k]!=null).map(k=>[k,req[k]])),
+      counts:Object.fromEntries(groups.map(k=>[k,by[k].length]))}};
   }
   function offerLink(raw,league,origin){
     const u=new URL(clean(raw,2048));
@@ -121,6 +123,7 @@
         const id=clean(row.id);
         assert(!seen.has(id),'Anúncio repetido.');
         assert(row.slot===q.slot&&row.category===q.category,'Categoria ou posição diferente da pesquisa.');
+        assert(typeof row.observedAt==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/.test(row.observedAt),'Horário sem fuso ou inválido.');
         const age=now-Date.parse(row.observedAt);
         assert(age>=-60000&&age<=900000&&row.available===true,'Disponibilidade sem confirmação recente.');
         const cost=converted(row.price,q.currency,fx,q.league,now);
@@ -129,7 +132,7 @@
         assert(entry.expected.requirements.level<=q.maxLevel,'Nível exigido acima da build.');
         const link=offerLink(row.url,q.league,origin);
         seen.add(id);
-        accepted.push({...entry,...link,id,observedAt:row.observedAt,cost,price:row.price});
+        accepted.push({...entry,...link,id,observedAt:row.observedAt,cost,price:{amount:row.price.amount,currency:row.price.currency}});
       }catch(e){rejected.push({index:i+1,error:e.message})}
     }
     return {accepted,rejected};
