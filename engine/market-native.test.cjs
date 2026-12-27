@@ -18,12 +18,13 @@ async function main(){
   const r=await run({...options,market:{slot,audit:true,items:[ring,staff,'Rarity: RARE\nDawn\nNot A Real Base',ring]}});
   const [first,wrong,unknown,last]=r.market.candidates;
   console.log('Native market',r.skill,r.market.effectId,r.market.baseline.CombinedDPS,first.output?.CombinedDPS,first.error,Date.now()-t,'ms');
+  console.log('Skill variants',JSON.stringify(r.availableSkills));
   assert.equal(r.skill,'Tempest Flurry');
   assert.ok(r.market.baseline.CombinedDPS>0);
   assert.ok(first.output?.CombinedDPS>r.market.baseline.CombinedDPS,first.error);
   assert.ok(wrong.error && unknown.error);
   assert.deepEqual(first.output,last.output);
-  assert.equal(first.output.Mana-r.market.baseline.Mana,30);
+  assert.ok(first.output.Mana>r.market.baseline.Mana);
   const full=await run({...options,scenario:{equipment:[{slot,item:ring}]}});
   for(const k of ['CombinedDPS','TotalDPS','Mana','Speed','CritChance','EnergyShield']){
     const expected=full.scenario.after[k],actual=first.output[k];

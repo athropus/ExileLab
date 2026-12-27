@@ -120,11 +120,12 @@ local function report()
     local ge = a and a.grantedEffect
     local inst = a and a.srcInstance
     local sets = inst and inst["statSet"..suffix]
+    local effective = a and a["statSet"..suffix]
     return {active=g and g["mainActiveSkill"..suffix] or 1, name=ge and ge.name,
       id=ge and ge.id, part=sk and sk.skillPart or 1,
-      statSet=ge and sets and sets[ge.id] or 1, weaponSet=e and e.weaponSet,
+      statSet=effective and effective.index or ge and sets and sets[ge.id] or 1, weaponSet=e and e.weaponSet,
       partName=ge and ge.parts and ge.parts[sk.skillPart or 1] and ge.parts[sk.skillPart or 1].name,
-      flags=clean(sk and sk.skillFlags), skillData=clean(sk and sk.skillData)}
+      flags=clean(effective and effective.skillFlags or sk and sk.skillFlags), skillData=clean(sk and sk.skillData)}
   end
   if request.passive then
     local directory=assert(arg[0]:match("^(.*[/\\])"), "Missing adapter path")
