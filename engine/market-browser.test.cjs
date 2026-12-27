@@ -153,6 +153,7 @@ Adds 9 to 23 Lightning Damage to Attacks
     assert.match(await p.innerText('#mkResults'),/Teste Solar/);
     assert.match(await p.innerText('#mkResults'),/Tempest Flurry/);
     assert.match(await p.innerText('#mkResults'),/3 divino/);
+    await p.click('#mkResults > details > summary');
     assert.match(await p.innerText('#mkResults'),/20%/);
     console.log('Shared print passed on mobile: rare staff, Portuguese modifiers, auto simulation, Tempest Flurry');
     await p.goto(appUrl+'&capture=3#el-item='+Buffer.from(require('./market-ice.cjs')).toString('base64url'));

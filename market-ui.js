@@ -96,7 +96,12 @@
       '<div class="mk-price">'+(exact||p)+(exact&&item.price.currency!==q.currency?'<small>'+p+'</small>':'')+'</div></div>'+
       '<small>'+esc(context)+'</small>'+
       (item.ice?'<p>Somente a habilidade selecionada. Fragmentos de Gelo (nível '+item.ice+') contra inimigos congelados ficam fora do cálculo.</p>':'')+
-      (issues.length?'<p class="mk-alert">Fora do ranking · '+issues.map(esc).join(' · ')+'</p>':
+      (issues.length?(item.capture?
+        (o&&a.CombinedDPS>0&&o.CombinedDPS>0&&issues.every(x=>x.startsWith('Modificadores sem suporte'))?
+          '<p><strong>DPS parcial</strong> · '+fmt(a.CombinedDPS)+' → '+fmt(o.CombinedDPS)+' '+delta(100,o.CombinedDPS/a.CombinedDPS*100,false,'%')+'</p><p>O motor não calculou todos os efeitos. Confira os detalhes antes de comprar.</p>':
+          '<p class="mk-alert">Troca com pendências · '+esc(issues[0])+'</p>')+
+        '<details><summary>Ver limitações da troca</summary>'+issues.map(esc).join(' · ')+'</details>':
+        '<p class="mk-alert">Fora do ranking · '+issues.map(esc).join(' · ')+'</p>'):
         '<div class="mk-strip"><div>DPS combinado<b>'+delta(100,o.CombinedDPS/a.CombinedDPS*100,false,'%')+'</b></div>'+
         '<div>Escudo<b>'+delta(a.EnergyShield,o.EnergyShield)+'</b></div><div>Impacto<b>'+delta(0,impact)+'</b></div>'+
         (item.capture?'<div>Mana livre<b>'+delta(a.ManaUnreserved,o.ManaUnreserved)+'</b></div>':'<div>Pontos/'+names[q.currency]+'<b>'+fmt(value)+'</b></div>')+'</div>')+
