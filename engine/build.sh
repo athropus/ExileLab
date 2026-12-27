@@ -40,6 +40,7 @@ if ! (cd "$runtime/pob/src"; CI=1 LUA_PATH='../runtime/lua/?.lua;../runtime/lua/
 fi
 grep -F 'ExileLab passive smoke test passed' "$work/smoke.log"
 grep -F 'ExileLab combined scenario smoke test passed' "$work/smoke.log"
+node --test engine/market.test.cjs
 node engine/passives.test.cjs
 node engine/battle.test.cjs
 node engine/auto-battle.test.cjs
@@ -61,5 +62,7 @@ done
 # Browser and dependencies live only in temporary test storage, never in the runtime.
 if [[ "${EXILE_MARKET_BROWSER_TEST:-}" == 1 || ( "${VERCEL_ENV:-}" == preview && "${VERCEL_GIT_COMMIT_REF:-}" == feat/mercado-pob2 ) ]]; then
   npm install --no-audit --no-fund --ignore-scripts --prefix "$work/browser" playwright-core@1.49.1 @sparticuz/chromium@131.0.1
-  EXILE_ENGINE_ROOT="$runtime" NODE_PATH="$work/browser/node_modules" node engine/market-browser.test.cjs
+  # Include bundled NSS libraries on Amazon Linux build workers.
+  node -e 'require("node:fs").createReadStream(process.argv[1]).pipe(require("node:zlib").createBrotliDecompress()).pipe(process.stdout)' "$work/browser/node_modules/@sparticuz/chromium/bin/al2023.tar.br" | tar -xf - -C "$work/browser"
+  LD_LIBRARY_PATH="$work/browser/lib:${LD_LIBRARY_PATH:-}" EXILE_ENGINE_ROOT="$runtime" NODE_PATH="$work/browser/node_modules" node engine/market-browser.test.cjs
 fi
