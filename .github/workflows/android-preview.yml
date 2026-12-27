@@ -2,19 +2,23 @@ name: Android preview
 on:
   push:
     branches: [feat/mercado-pob2]
-    paths: ['android/**', '.github/workflows/android-preview.yml', 'market-app.js']
+    paths: ['android/**', '.github/workflows/android-preview.yml']
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: "8.9"
+          cache-disabled: true
       - name: Compile and verify preview APK
-        run: ANDROID_INSTRUMENTATION=1 bash android/build.sh
+        run: bash android/build.sh
       - name: Let the hosted runner use its emulator device
         run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm || sudo chown "$(id -u)" /dev/kvm
       - name: Check Android app and browser intents on a disposable emulator

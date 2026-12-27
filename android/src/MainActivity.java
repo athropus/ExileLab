@@ -21,13 +21,47 @@ public final class MainActivity extends Activity {
     private static final int INK=0xff101113, PAPER=0xfff6efdf, GOLD=0xffe5c386, MUTED=0xffc3bbb0;
     private SharedPreferences prefs;
     private Search incoming;
+    private String draft;
+    private boolean reading;
+    private void read(android.net.Uri uri){
+        reading=true; render();
+        new Thread(()->{
+            try{
+                android.graphics.Bitmap b=Capture.prepare(Capture.decode(getContentResolver(),uri));
+                runOnUiThread(()->{
+                    if(isDestroyed()||isFinishing())return;
+                    try{ Capture.recognize(b,this::review); }
+                    catch(RuntimeException ex){review("");}
+                });
+            }catch(Exception ex){runOnUiThread(()->review(""));}
+        }).start();
+    }
+    private void review(String s){
+        if(isDestroyed()||isFinishing())return;
+        reading=false;
+        if(s.length()<30||s.length()>6000){
+            Toast.makeText(this,"Recorte uma peça inteira, do nome ao preço, e tente novamente.",Toast.LENGTH_LONG).show();
+        }else draft=s;
+        render();
+    }
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(code==42&&result==RESULT_OK&&data!=null)read(data.getData());
+    }
 
     @Override public void onCreate(Bundle restored) {
         super.onCreate(restored);
         prefs=getSharedPreferences("trade", MODE_PRIVATE);
         if (Intent.ACTION_SEND.equals(getIntent().getAction())) {
+            if(String.valueOf(getIntent().getType()).startsWith("image/")){
+                Object uri=getIntent().getParcelableExtra(Intent.EXTRA_STREAM);
+                read(uri instanceof android.net.Uri?(android.net.Uri)uri:null);return;
+            }
             String text=getIntent().getStringExtra(Intent.EXTRA_TEXT);
             incoming=Search.read(text == null ? null : text.trim());
+            if(incoming==null&&text!=null&&text.length()<=6000&&text.contains("\n")){
+                review(text.trim());return;
+            }
             if (incoming==null) Toast.makeText(this,
                 "Compartilhe o link de uma pesquisa oficial do Trade de PoE2.",Toast.LENGTH_LONG).show();
         }
@@ -36,7 +70,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRestart() {
         super.onRestart();
-        if (incoming == null) render();
+        if (incoming == null && draft==null && !reading) render();
     }
 
     private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
@@ -66,7 +100,7 @@ public final class MainActivity extends Activity {
 
     private void dismissShare() {
         setIntent(new Intent(Intent.ACTION_MAIN));
-        incoming=null;
+        incoming=null;draft=null;
         render();
     }
 
@@ -85,7 +119,20 @@ public final class MainActivity extends Activity {
         brand.setTypeface(Typeface.DEFAULT_BOLD);
         label(body,"Mercado",PAPER,36,15).setTypeface(Typeface.SERIF);
         label(body,"Escolha o equipamento e o orçamento no Lab. Abra o Trade com os filtros da sua build.",MUTED,16,8);
-        if (incoming!=null) {
+        if(reading){
+            label(body,"Lendo o print no aparelho…",GOLD,18,18);
+        }else if(draft!=null){
+            label(body,"Confira nome e números. Ao comparar, o texto vai ao Lab no navegador. A imagem fica no aparelho.",GOLD,16,16);
+            android.widget.EditText edit=new android.widget.EditText(this);
+            edit.setText(draft);edit.setTextColor(PAPER);edit.setTextSize(14);
+            edit.setMaxLines(14);edit.setSaveEnabled(false);body.addView(edit);
+            button(body,"Comparar na minha build",true,v->{
+                draft=edit.getText().toString();
+                try{Tab.open(this,Capture.link(draft));}
+                catch(IllegalArgumentException ex){Toast.makeText(this,"Use o texto de uma peça completa.",Toast.LENGTH_LONG).show();}
+            });
+            button(body,"Descartar",false,v->dismissShare());
+        }else if (incoming!=null) {
             Search candidate=incoming;
             label(body,"Pesquisa recebida",GOLD,15,24);
             label(body,candidate.league,PAPER,22,3).setTypeface(Typeface.SERIF);
@@ -116,9 +163,14 @@ public final class MainActivity extends Activity {
                 button(box,"Remover pesquisa",false,v->{prefs.edit().clear().apply();render();});
             }
         }
-        label(body,"Como voltar",GOLD,15,28);
+        if(!reading&&draft==null){
+            label(body,"Comparar uma peça",GOLD,17,20);
+            label(body,"Compartilhe o print do anúncio com o ExileLab ou escolha uma imagem. Inclua do nome ao preço. O link guarda só a pesquisa.",PAPER,15,6);
+            button(body,"Escolher print",false,v->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),42));
+        }
         label(body,"Feche a aba do Trade para voltar ao Lab. O navegador controla o login. A pesquisa não transfere os anúncios para o simulador.",MUTED,15,7);
-        label(body,"PRÉVIA   ·   0.1",0xffb09976,12,28).setGravity(Gravity.CENTER);
+        label(body,"PRÉVIA   ·   0.2",0xffb09976,12,28).setGravity(Gravity.CENTER);
         setContentView(scroll);
     }
 }

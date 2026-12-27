@@ -80,8 +80,24 @@ public final class TabTest extends Instrumentation {
             tap(save,"Levar a busca ao Lab");
             checkTab(query.labUrl());
             tap(save,"Remover pesquisa");
+            LinkedBlockingQueue<String> resultText=new LinkedBlockingQueue<>();
+            android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(1000,700,android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas=new android.graphics.Canvas(image);
+            canvas.drawColor(0xff101010);
+            android.graphics.Paint pen=new android.graphics.Paint(1);
+            pen.setColor(0xffffffff);pen.setTextSize(42);
+            int y=80;
+            for(String line:new String[]{"Test Staff","Dreaming Quarterstaff","Physical Damage: 97-131","Item Level: 80","Requires Level 78","21% increased Attack Speed"}){
+                canvas.drawText(line,100,y,pen);y+=80;
+            }
+            runOnMainSync(()->Capture.recognize(Capture.prepare(image),resultText::offer));
+            String raw=resultText.poll(45,TimeUnit.SECONDS);
+            if(raw==null||!raw.contains("97")||!raw.contains("80"))throw new AssertionError("OCR failed: "+raw);
+            Activity item=startActivitySync(share.putExtra(Intent.EXTRA_TEXT,raw));
+            tap(item,"Comparar na minha build");
+            checkTab(Capture.link(raw));
             if (!pending.isEmpty()) throw new AssertionError("Unrequested tab");
-            result.putString("stream","EXILELAB_ANDROID_OK: launch, deep link, share, save, reopen, return, clear");
+            result.putString("stream","EXILELAB_ANDROID_OK: launch, deep link, share, save, reopen, return, clear, OCR, item");
             finish(Activity.RESULT_OK,result);
         } catch(Throwable e) {
             result.putString("stream","FAILED: "+android.util.Log.getStackTraceString(e));
