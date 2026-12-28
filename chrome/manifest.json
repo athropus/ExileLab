@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "ExileLab • Mercado PoE2",
+  "version": "0.1.0",
+  "description": "Compare um anúncio visível com a build ativa do PoB2.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://exilelab-git-feat-mercado-pob2-rcc6.vercel.app/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ExileLab • Ativar build"
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.pathofexile.com/trade2/*",
+        "https://pathofexile.com/trade2/*",
+        "https://br.pathofexile.com/trade2/*",
+        "https://www.pathofexile2.com/trade/*",
+        "https://pathofexile2.com/trade/*"
+      ],
+      "js": [
+        "trade.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://exilelab-git-feat-mercado-pob2-rcc6.vercel.app/*"
+      ],
+      "js": [
+        "shared.js",
+        "bridge.js"
+      ]
+    }
+  ]
+}

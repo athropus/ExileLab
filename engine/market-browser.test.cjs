@@ -34,6 +34,7 @@ async function test(){
       }
       return route.continue();
     });
+    await require('./extension.test.cjs')(browser,server,synthetic);
     await p.goto(server);
     assert.equal(await p.locator('#wTree').count(),0);
     await p.click('#wMarket');

@@ -1,0 +1,17 @@
+<!doctype html><html lang="pt-BR"><meta charset="UTF-8"><title>ExileLab</title>
+<style>
+*{box-sizing:border-box}body{background:#101216;color:#f7ecd6;width:358px;margin:0;padding:18px;font:14px/1.45 system-ui}
+b{color:#e3bd7f;letter-spacing:2px;font-size:11px}h1{font:26px Georgia;margin:6px 0 15px}
+section{background:#252930;border:1px solid #897450;border-radius:6px;padding:14px}
+textarea,button,select{width:100%;border:1px solid #6f6e67;border-radius:4px;background:#101317;color:#fff4df;padding:10px;margin:6px 0 10px;font:inherit}
+button{cursor:pointer;font-weight:600;margin-bottom:0}#save{background:#e5c387;color:#18130d}small{display:block;color:#cecac3;margin-top:12px}#status{color:#efce95;overflow-wrap:anywhere}
+a{color:#ebc688}textarea{resize:vertical;font-size:12px}
+</style>
+<b>◆ EXILELAB　/　POE 2</b><h1>Mercado</h1>
+<section><div id="status" role="status">Carregando…</div>
+<label for="code">Código do PoB2</label><textarea id="code" rows="3" spellcheck="false" placeholder="Cole aqui para importar ou trocar"></textarea>
+<div id="choices" hidden><label>Habilidade<select id="skill"></select></label><label>Comparar anéis com<select id="ring"><option value="1">Anel 1</option><option value="2">Anel 2</option></select></label></div>
+<button id="save">Ativar build</button><button id="clear" hidden>Remover build</button></section>
+<small>A build fica neste Chrome. Ao comparar, o XML e a peça são enviados ao motor do ExileLab pela aba do Lab. Mantenha essa aba aberta e conectada.</small>
+<p><a href="https://exilelab-git-feat-mercado-pob2-rcc6.vercel.app/" target="_blank">Abrir Lab</a>　·　<a href="https://www.pathofexile.com/trade2" target="_blank">Abrir Trade</a></p>
+<script src="shared.js"></script><script src="popup.js"></script></html>
