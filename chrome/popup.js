@@ -12,6 +12,7 @@ async function read(){
 }
 function display(b){
   draft=b;
+  el('direct').checked=b?.direct===true;
   el('choices').hidden=!b;
   el('clear').hidden=!activeBuild;
   el('skill').replaceChildren(...(b?.skills||[]).map(([id,n])=>new Option(n+' · '+id,id)));
@@ -26,7 +27,7 @@ el('code').oninput=async()=>{
 };
 el('save').onclick=async()=>{
   if(!draft)return el('code').focus();
-  const build={...draft,group:+el('skill').value,ring:+el('ring').value,revision:crypto.randomUUID()};
+  const build={...draft,group:+el('skill').value,ring:+el('ring').value,direct:el('direct').checked};
   try{await chrome.storage.local.set({build});activeBuild=build;el('code').value='';display(build)}
   catch{el('status').textContent='Falha ao salvar a build.'}
 };

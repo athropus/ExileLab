@@ -34,7 +34,7 @@ function summarize(item,market,skill,slot,who){
 }
 async function simulate(build,input){
   catalog??=await (await fetch('/market-catalog.json',{redirect:'error'})).json();
-  const profile=ExileMarket.profile(parseXML(build.xml),catalog);
+  const parsed=parseXML(build.xml),profile=ExileMarket.profile(parsed,catalog);
   const skill=profile.live.find(x=>x.id===build.group);
   if(!skill)throw Error('Ative uma habilidade válida na extensão.');
   const result=ExileClipboard.add([],input.text,catalog);
@@ -55,7 +55,11 @@ async function simulate(build,input){
   if(data.buildHash!==hash||data.mainGroup!==skill.id||data.market?.slot!==slot||data.engine?.commit!==catalog.commit||
     data.skillSelection?.active!==skill.active||data.market.weaponSet!==profile.set||data.market.effectId!==data.skillSelection.id)
     throw Error('O cenário retornado não corresponde à build ativa.');
-  return summarize(item,data.market,skill.name,slot,build.who);
+  const equipped=parsed.equipment.find(x=>x.slot===slot)?.text?.split(/\r?\n/);
+  if(equipped&&!data.market.current)data.market.current=equipped[equipped.findIndex(x=>/^Rarity:/i.test(x))+1];
+  const position=slot.startsWith('Weapon 1')?'Arma principal':slot.startsWith('Weapon 2')?'Mão secundária':
+    slot.replace('Ring ','Anel ').replace('Body Armour','Peitoral').replace('Helmet','Capacete').replace('Boots','Botas').replace('Gloves','Luvas').replace('Belt','Cinto').replace('Amulet','Amuleto');
+  return summarize(item,data.market,skill.name,position,build.who);
 }
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
   if(m.type!=='simulate'||s.id!==chrome.runtime.id)return;

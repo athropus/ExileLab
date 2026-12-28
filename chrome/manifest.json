@@ -19,11 +19,11 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.pathofexile.com/trade2/*",
-        "https://pathofexile.com/trade2/*",
-        "https://br.pathofexile.com/trade2/*",
-        "https://www.pathofexile2.com/trade/*",
-        "https://pathofexile2.com/trade/*"
+        "https://www.pathofexile.com/trade2*",
+        "https://pathofexile.com/trade2*",
+        "https://br.pathofexile.com/trade2*",
+        "https://www.pathofexile2.com/trade*",
+        "https://pathofexile2.com/trade*"
       ],
       "js": [
         "trade.js"

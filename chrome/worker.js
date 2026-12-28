@@ -13,7 +13,11 @@ async function compare(item){
   throw Error('Abra ou recarregue o Lab pelo ícone da extensão, faça login se solicitado e deixe a aba aberta.');
 }
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
-  if(m.type!=='compare'||!s.tab||s.frameId!==0||!chrome.runtime.getManifest().content_scripts[0].matches.some(x=>s.url.startsWith(x.slice(0,-1))))return;
+  if(!['mode','compare'].includes(m.type)||!s.tab||s.frameId!==0||!chrome.runtime.getManifest().content_scripts[0].matches.some(x=>s.url.startsWith(x.slice(0,-1))))return;
+  if(m.type==='mode'){
+    chrome.storage.local.get('build').then(({build})=>reply({ready:!!build,direct:build?.direct===true}));
+    return true;
+  }
   compare(m.item).then(reply,e=>reply({error:e.message}));return true;
 });
 chrome.storage.onChanged.addListener((changes,area)=>{

@@ -1,0 +1,39 @@
+EXILELAB   ◆   MERCADO DO POE 2     |     Prévia 0.1.0
+
+INSTALAR NO CHROME
+1. Extraia o ZIP em uma pasta permanente.
+2. Abra chrome://extensions e ative o Modo do desenvolvedor.
+3. Clique em Carregar sem compactação e selecione a pasta com manifest.json.
+4. Clique na peça de quebra-cabeça do Chrome e fixe o ExileLab.
+
+ATIVAR
+1. Na extensão, cole o código exportado do Path of Building 2 (árvore 1_0).
+2. Confira a habilidade e qual anel comparar. Clique em Ativar build.
+3. Clique em Abrir Lab e faça login na prévia da Vercel, se necessário.
+   Mantenha essa aba aberta. A build ativa da extensão é independente da build exibida no site.
+4. Abra o Trade de PoE2. Recarregue abas que já estavam abertas durante a instalação.
+
+COMPARAR
+Use Comparar no anúncio e cole o texto completo da peça em inglês, do jogo ou do PoB2.
+Cole somente a peça correspondente ao anúncio. O cálculo começa ao colar.
+Você pode manter várias comparações abertas e recolher cada uma separadamente.
+A opção Leitura direta é experimental e fica desligada por padrão. Use somente se
+tiver autorização prévia por escrito da Grinding Gear Games para extração de dados.
+Consulte a seção 7.6 em https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy
+
+COMO LER
+Os números mostram o antes e o depois. Se uma gema ou equipamento exigir mais
+Destreza, Força ou Inteligência, confira o déficit indicado. “Já na build” marca
+uma pendência que já existia. “DPS inconclusivo” indica que a simulação não
+permite concluir se há ganho ou perda. Verifique requisitos, runas e modificadores.
+O resultado considera a habilidade ativa e a configuração do PoB2. Armas usam
+a mão principal. Escudos, focos, broquéis e aljavas usam a mão secundária.
+Para joias, frascos ou amuletos de cinto, use o Mercado do Lab.
+Atualize o código quando alterar o personagem no jogo.
+
+DADOS
+A extensão guarda o XML localmente neste perfil do Chrome. Ao comparar, envia o
+XML e a peça ao motor do ExileLab através da aba da prévia. O XML pode conter
+nomes e notas. Remover build apaga a seleção da extensão. A ferramenta não compra
+itens, não dispara pesquisas e não solicita a senha da sua conta do jogo.
+Projeto independente, sem vínculo ou endosso da Grinding Gear Games.
