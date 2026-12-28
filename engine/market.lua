@@ -22,7 +22,7 @@ end
 
 -- PoB tracks gem, aggregate support and item requirements separately. Use
 -- its actual global multipliers and exception flags. Do not edit gem levels.
-local function problems(env, level)
+local function problems(env, level, gap)
   local db, o, messages, seen = env.player.modDB, env.player.output, {}, {}
   local function add(s)
     if not seen[s] then messages[#messages+1] = s; seen[s] = true end
@@ -37,6 +37,9 @@ local function problems(env, level)
     local info = weapon and env.data.weaponTypeInfo[item.base.type]
     local melee = (info and info.melee) or (gem and gem.gemData and gem.gemData.tags and gem.gemData.tags.melee)
     local label = (gem and gem.nameSpec) or (item and item.name) or req.source or "Requisito"
+    if gap then
+      gap.level=math.max(gap.level, (gem and gem.reqLevel or item and item.requirements and item.requirements.level or 0)-level)
+    end
     if gem and (gem.reqLevel or 0) > level then add(label.." exige nível "..gem.reqLevel) end
     local mult = gem and o.GlobalGemAttributeRequirements or weapon and o.GlobalWeaponAttributeRequirements
       or item and o.GlobalItemAttributeRequirements or 1
@@ -45,6 +48,7 @@ local function problems(env, level)
         local need = math.floor((req[attr] or 0) * mult)
         local have = gem and substitute and highest or o[attr] or 0
         if strMelee and melee then have = math.max(have, o.Str or 0) end
+        if gap and need>have then gap[attr]=math.max(gap[attr] or 0,need-have) end
         if need > have then add(label.." exige "..need.." "..attr.." (disponível "..have..")") end
       end
     end
@@ -128,10 +132,15 @@ end
 function M.compare(build, m)
   local tab, it = build.calcsTab, build.itemsTab
   local slot = assert(it.slots[m.slot], "Unknown market slot")
-  local function calculate(override)
+  local function calculate(override, bonus)
     -- Same unaccelerated path as Calcs.getMiscCalculator. Retain the
     -- environment to verify the selected effect, equipment and requirements.
     local env = tab.calcs.initEnv(build, "CALCULATOR", override)
+    if bonus then
+      for _,k in ipairs({"Str","Dex","Int"}) do
+        if bonus[k] then env.player.modDB:NewMod(k,"BASE",bonus[k],"Custom") end
+      end
+    end
     env.triggerSourceCache = {}
     tab.calcs.perform(env)
     return env
@@ -159,7 +168,27 @@ function M.compare(build, m)
       assert(env.weaponSet == base.weaponSet and skill.activeEffect.grantedEffect.id == id
         and skill.skillPart == before.skillPart and enabled(skill)
         and skill.activeEffect.statSet.index == before.activeEffect.statSet.index, "Troca alterou ou desativou a habilidade.")
-      local issues, active = problems(env,build.characterLevel), enabledSkills(env)
+      local gap = {level=math.max(0,(item.requirements.level or 0)-build.characterLevel)}
+      local issues, active = problems(env,build.characterLevel,gap), enabledSkills(env)
+      -- This is a fresh counterfactual per item. Level only unlocks requirements:
+      -- no free passives, life, mana or XP. Attribute bonuses affect real stats.
+      local projection
+      if gap.Str or gap.Dex or gap.Int or gap.level>0 then
+        projection={missing=gap,level=build.characterLevel+gap.level}
+        local ok, projected=pcall(function()
+          local trial=env
+          if gap.Str or gap.Dex or gap.Int then
+            trial=calculate({repSlotName=m.slot,repItem=item},gap)
+          end
+          local main=trial.player.mainSkill
+          assert(trial.weaponSet==base.weaponSet and main.activeEffect.grantedEffect.id==id and enabled(main)
+            and main.skillPart==before.skillPart and main.activeEffect.statSet.index==before.activeEffect.statSet.index)
+          local remaining=problems(trial,projection.level)
+          assert(#remaining==0 and projection.level<=100)
+          return metrics(trial)
+        end)
+        if ok then projection.output=projected end
+      end
       for key,name in pairs(skills) do
         if not active[key] then issues[#issues+1]="Habilidade perdida: "..name end
       end
@@ -185,7 +214,7 @@ function M.compare(build, m)
         inactiveBonded=inactiveBonded,sanctified=item.sanctified or false,
         sockets=item.itemSocketCount,corrupted=item.corrupted or false,mirrored=item.mirrored or false,
         requirements={level=item.requirements.level or 0},issues=issues,unsupported=unsupported,
-        lines=lines,output=metrics(env),model=m.models and item:BuildRaw() or nil}
+        projection=projection,lines=lines,output=metrics(env),model=m.models and item:BuildRaw() or nil}
     end)
     result.candidates[i]=ok and c or {index=i,error=tostring(c):gsub("^.-:%d+: ",""):sub(1,240)}
   end

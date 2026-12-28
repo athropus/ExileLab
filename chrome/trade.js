@@ -81,6 +81,7 @@
         if(!host.isConnected)return;
         out.replaceChildren();put('b','ExileLab · '+r.skill);
         put('small',r.who+' · '+r.slot+' · '+r.current+' → '+r.name);
+        if(r.projection)put('strong',r.projection);
         r.warn.forEach(t=>put('div',t,'warning'));
         r.existing.forEach(t=>put('div','Já na build · '+t,'warning'));
         put('strong',r.dps,color(r.tone));

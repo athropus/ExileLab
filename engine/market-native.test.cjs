@@ -15,14 +15,19 @@ const ring='Rarity: RARE\nDawn Band\nGold Ring\nItem Level: 80\nQuality: 0\nLeve
 const staff='Rarity: RARE\nOther Staff\nLong Quarterstaff\nQuality: 20\nSockets: S\nRune: Soul Core of Citaqualotl\nImplicits: 1\n{enchant}{rune}40% increased Elemental Damage with Attacks\nAdds 5 to 15 Physical Damage\nCorrupted';
 async function main(){
   const t=Date.now();
-  const r=await run({...options,market:{slot,audit:true,items:[ring,staff,'Rarity: RARE\nDawn\nNot A Real Base',ring]}});
-  const [first,wrong,unknown,last]=r.market.candidates;
+  const r=await run({...options,market:{slot,audit:true,items:[ring,staff,'Rarity: RARE\nDawn\nNot A Real Base',ring.replace('LevelReq: 30','LevelReq: 95'),ring]}});
+  const [first,wrong,unknown,higher,last]=r.market.candidates;
   console.log('Native market',r.skill,r.market.effectId,r.market.baseline.CombinedDPS,first.output?.CombinedDPS,first.error,Date.now()-t,'ms');
   console.log('Skill variants',JSON.stringify(r.availableSkills));
   assert.equal(r.skill,'Tempest Flurry');
   assert.ok(r.market.baseline.CombinedDPS>0);
   assert.ok(first.output?.CombinedDPS>r.market.baseline.CombinedDPS,first.error);
   assert.ok(wrong.error && unknown.error);
+  console.log('Level projection',JSON.stringify([higher.requirements,higher.projection?.missing,higher.projection?.level]));
+  assert.equal(higher.projection?.missing.level,5);
+  assert.equal(higher.projection.level,95);
+  assert.equal(higher.projection.output.CombinedDPS,first.output.CombinedDPS);
+  assert.equal(last.projection,undefined);
   assert.deepEqual(first.output,last.output);
   assert.ok(first.output.Mana>r.market.baseline.Mana);
   const full=await run({...options,scenario:{equipment:[{slot,item:ring}]}});
@@ -38,6 +43,12 @@ async function main(){
   assert.ok(w.corrupted && w.quality===20 && w.lines.rune===1, w.error||JSON.stringify([w.quality,w.corrupted,w.lines]));
   console.log("Native requirements", JSON.stringify(w.issues));
   assert.ok(w.issues.some(x=>x.includes("Tempest Flurry")),"Missing gem requirement failure");
+  console.log('Virtual requirements',JSON.stringify([w.projection?.missing,w.projection?.output?.Dex,w.projection?.output?.Int,w.projection?.output?.CombinedDPS]));
+  assert.ok(w.projection?.output?.CombinedDPS>0);
+  assert.equal(w.projection.output.Dex,w.output.Dex+w.projection.missing.Dex);
+  assert.equal(w.projection.output.Int,w.output.Int+w.projection.missing.Int);
+  assert.equal(w.output.Dex,11);
+  assert.equal(weapon.market.baseline.Dex,91);
   // Give the test Monk permanent attributes outside the swapped weapon.
   const equipped=xml.replace('<ItemSet id="1"', '<Item id="2">Rarity: RARE\nLab Ring\nGold Ring\nQuality: 0\nImplicits: 0\n+180 to Dexterity\n+180 to Intelligence</Item><ItemSet id="1"')
     .replace('</ItemSet>', '<Slot name="Ring 2" itemId="2"/></ItemSet>');

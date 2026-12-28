@@ -1,4 +1,4 @@
-EXILELAB   ◆   MERCADO DO POE 2     |     Prévia 0.1.0
+EXILELAB   ◆   MERCADO DO POE 2     |     Prévia 0.2.0
 
 INSTALAR NO CHROME
 1. Extraia o ZIP em uma pasta permanente.
@@ -24,8 +24,12 @@ Consulte a seção 7.6 em https://www.pathofexile.com/legal/terms-of-use-and-pri
 COMO LER
 Os números mostram o antes e o depois. Se uma gema ou equipamento exigir mais
 Destreza, Força ou Inteligência, confira o déficit indicado. “Já na build” marca
-uma pendência que já existia. “DPS inconclusivo” indica que a simulação não
-permite concluir se há ganho ou perda. Verifique requisitos, runas e modificadores.
+uma pendência que já existia.
+O DPS projetado usa os atributos virtuais que faltam. A simulação de nível
+apenas libera o requisito, sem conceder passivas ou bônus de evolução.
+A linha sem compensação e os demais atributos mostram a troca isolada.
+O déficit é o que falta na build inteira. O mesmo atributo atende a mais
+de uma exigência. Restrições de classe ou arma podem impedir o cálculo.
 O resultado considera a habilidade ativa e a configuração do PoB2. Armas usam
 a mão principal. Escudos, focos, broquéis e aljavas usam a mão secundária.
 Para joias, frascos ou amuletos de cinto, use o Mercado do Lab.

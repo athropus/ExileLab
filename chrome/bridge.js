@@ -26,11 +26,14 @@ function summarize(item,market,skill,slot,who){
     const d=o[k]-a[k],suffix=/Resist|CritChance/.test(k)?'%':'';
     changes.push([label,fmt(a[k])+suffix+' → '+fmt(o[k])+suffix+' ('+(d>0?'+':'')+fmt(d)+')',Math.sign(d)]);
   }
-  const valid=!issues.length&&a.CombinedDPS>0&&o.CombinedDPS>0;
+  const projection=ExileMarket.projection(c,market);
+  const valid=a.CombinedDPS>0&&Number.isFinite(o.CombinedDPS);
+  if(projection)warn.unshift(projection.gaps);
   const delta=valid?(o.CombinedDPS/a.CombinedDPS-1)*100:0;
   return {who,skill,slot,name:item.name,current:market.current||'posição vazia',warn,existing,changes,
-    dps:valid?'DPS '+fmt(a.CombinedDPS)+' → '+fmt(o.CombinedDPS)+' ('+(delta>0?'+':'')+fmt(delta)+'%)':'DPS inconclusivo · confira as pendências',
-    tone:valid?Math.sign(delta):0,notes:[...(item.warnings||[]),...(c.inactiveBonded?.length?['Efeitos vinculados inativos · '+c.inactiveBonded.length]:[])]};
+    projection:projection?.dps,
+    dps:valid?(projection?'Sem compensação · DPS ':issues.length?'DPS estimado ':'DPS ')+fmt(a.CombinedDPS)+' → '+fmt(o.CombinedDPS)+' ('+(delta>0?'+':'')+fmt(delta)+'%)':'DPS inconclusivo · confira as pendências',
+    tone:valid?Math.sign(delta):0,notes:[...(projection?[projection.note]:[]),...(item.warnings||[]),...(c.inactiveBonded?.length?['Efeitos vinculados inativos · '+c.inactiveBonded.length]:[])]};
 }
 async function simulate(build,input){
   catalog??=await (await fetch('/market-catalog.json',{redirect:'error'})).json();

@@ -112,12 +112,14 @@
     const p=item.cost>0?'≈ '+money(item.cost)+' '+currencyNames[q.currency]:'';
     const exact=item.price?money(Number(String(item.price.amount).replace(',','.')))+' '+currencyNames[item.price.currency]:'';
     const pasted=item.copied||item.capture;
+    const projected=M.projection(c,market);
     const context=item.copied?(item.warnings.length?'Estimativa · confira os detalhes nas notas':'') :item.capture?'Print '+item.number+' · '+(item.labelPrice||'sem preço confirmado')+
       (item.estimatedQuality!=null?' · qualidade '+item.estimatedQuality+'% (estimada)':''):item.model?'Modelo PoB2 · '+(item.count==null?'preço agregado':fmt(item.count)+' observações'):
       item.price?'Observado em '+when(item.observedAt):'Equipamento salvo';
     return '<article class="mk-card'+(issues.length?' mk-review':'')+'"><div class="mk-head"><span class="mk-rank">'+
       (issues.length?'!':String(i+1).padStart(2,'0'))+'</span><div><b>'+esc(item.name)+'</b><small>'+esc(item.base)+'</small></div>'+
       '<div class="mk-price">'+(item.copied?esc(item.labelPrice||''):exact||p)+(exact&&item.price.currency!==q.currency?'<small>'+p+'</small>':'')+'</div></div>'+
+      (projected?'<section class="mk-equipped"><b>'+esc(projected.dps||'Projeção indisponível')+'</b><strong>'+esc(projected.gaps)+'</strong><small>'+esc(projected.note)+' Os números abaixo mostram a troca sem compensação.</small></section>':'')+
       (context?'<small>'+esc(context)+'</small>':'')+
       (pasted&&c.inactiveBonded?.length?
         '<details><summary>Runas · efeitos vinculados inativos ('+c.inactiveBonded.length+')</summary>'+

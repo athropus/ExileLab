@@ -173,6 +173,19 @@
       return {id:m.id,label:m.label,weight:Math.round(w*100)/100};
     }).filter(m=>m.weight>0).sort((a,b)=>b.weight-a.weight).slice(0,12);
   }
+  function projection(c,market){
+    const p=c.projection;
+    if(!p)return null;
+    const missing=p.missing,names={Dex:'Destreza',Int:'Inteligência',Str:'Força'};
+    const gaps=Object.keys(names).filter(k=>missing[k]>0).map(k=>'+'+missing[k]+' de '+names[k]);
+    if(missing.level>0)gaps.push('nível '+p.level+' (faltam '+missing.level+' níveis)'.replace('faltam 1 níveis','falta 1 nível'));
+    const dps=p.output?.CombinedDPS,base=market.baseline.CombinedDPS;
+    const fmt=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2});
+    const pct=(dps/base-1)*100;
+    return {gaps:'Para viabilizar a troca · '+gaps.join(' · '),dps:Number.isFinite(dps)&&base>0?
+      'DPS projetado · '+fmt(base)+' → '+fmt(dps)+' ('+(pct>0?'+':'')+fmt(pct)+'%)':'',
+      note:'Atributos virtuais apenas nesta simulação.'+(missing.level?' O nível libera o requisito sem conceder bônus ou passivas.':'')};
+  }
   function inspect(item,c,market){
     const errors=[...(c.issues||[])],o=c.output,a=market.baseline;
     if(c.error||!o)return [c.error||'Sem resultado.'];
@@ -217,5 +230,5 @@
     }).sort((a,b)=>Number(!!a.issues.length)-Number(!!b.issues.length)||
       (goal==='value'?(b.value||0)-(a.value||0):0)||(b.impact??-Infinity)-(a.impact??-Infinity)||(a.item.cost||0)-(b.item.cost||0));
   }
-  return {readBuildFile,amount,converted,needsRates,encodeItem,offerLink,normalizeFeed,profile,hints,inspect,score,rank};
+  return {projection,readBuildFile,amount,converted,needsRates,encodeItem,offerLink,normalizeFeed,profile,hints,inspect,score,rank};
 });

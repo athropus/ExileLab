@@ -30,7 +30,7 @@ module.exports=async function(browser,server,xml){
   await p.waitForFunction(()=>[...document.querySelectorAll('.middle>div')].some(n=>n.shadowRoot?.querySelector('section')?.innerText.includes('Simulando')===false&&n.shadowRoot.querySelector('section').innerText.length>0),null,{timeout:48000});
   const report=await panel.innerText();
   console.log('Extension requirement test',report.slice(0,440));
-  assert.match(report,/Test Staff → Other Staff/);assert.match(report,/Tempest Flurry exige 46 de Destreza.*Faltam 35/);assert.match(report,/Falta/);assert.match(report,/DPS inconclusivo/);
+  assert.match(report,/Test Staff → Other Staff/);assert.match(report,/Tempest Flurry exige 46 de Destreza.*Faltam 35/);assert.match(report,/Falta/);assert.match(report,/DPS projetado · .+ → .+%/);assert.match(report,/Sem compensação · DPS/);
   await p.evaluate(()=>document.querySelector('.row').dataset.id='next');
   await p.getByRole('button',{name:/Comparar/}).waitFor({timeout:4000});
   assert.equal(await panel.innerText(),'');
