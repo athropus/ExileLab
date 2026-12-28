@@ -70,3 +70,13 @@ dialog:has(#mkApp) h2 {font:normal 30px/1.2 Georgia,serif;letter-spacing:.02em;c
   #mkApp .mk-head {grid-template-columns:21px minmax(0,1fr) auto;gap:6px}
   #mkApp .mk-head b {font-size:17px}
 }
+#mkApp #mkReview details,#mkApp #mkSettings {border-top:1px solid #494239;margin-top:10px;padding-top:4px}
+#mkApp #mkReview summary {min-height:44px}
+#mkApp #mkReview textarea {
+  box-sizing:border-box;width:100%;resize:vertical;padding:10px;
+  font:16px/1.45 system-ui;background:#141517;color:#f5eee0;
+  border:1px solid #645744;border-radius:6px;margin:10px 0 4px
+}
+#mkApp #mkReview select {margin-top:8px;max-width:100%}
+#mkApp #mkReview button {background:#e4c383;color:#18140e;font-weight:650}
+#mkApp #mkReview textarea:focus-visible {outline:2px solid #dcbd7d;outline-offset:2px}

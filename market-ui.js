@@ -1,4 +1,4 @@
-/* global ExileMarket, shopRows, shopQuery, shopNew, shopOptions, shopWeightDefaults,
+/* global readMarketCapture, marketCaptureBatch, ExileMarket, shopRows, shopQuery, shopNew, shopOptions, shopWeightDefaults,
    shopEligible, SHOP_WEAPON_CATS, SHOP_CAT_NAMES, shopUrl, shopModal, itemName,
    parseXML, showModal, modal, state, selected, hashXML, CALC_COMMIT, SHOP_AFFIX_MAP, $, esc */
 (()=>{
@@ -89,7 +89,8 @@
     const {item,c,issues,impact,value,market}=row,a=market.baseline,o=c.output;
     const p=item.cost>0?'≈ '+money(item.cost)+' '+names[q.currency]:'';
     const exact=item.price?money(Number(String(item.price.amount).replace(',','.')))+' '+names[item.price.currency]:'';
-    const context=item.capture?'Item compartilhado · estimativa '+(item.labelPrice||'sem preço confirmado'):item.model?'Modelo PoB2 · '+(item.count==null?'preço agregado':fmt(item.count)+' observações'):
+    const context=item.capture?'Print '+item.number+' · '+(item.labelPrice||'sem preço confirmado')+
+      (item.estimatedQuality!=null?' · qualidade '+item.estimatedQuality+'% (estimada)':''):item.model?'Modelo PoB2 · '+(item.count==null?'preço agregado':fmt(item.count)+' observações'):
       item.price?'Observado em '+when(item.observedAt):'Equipamento salvo';
     return '<article class="mk-card'+(issues.length?' mk-review':'')+'"><div class="mk-head"><span class="mk-rank">'+
       (issues.length?'!':String(i+1).padStart(2,'0'))+'</span><div><b>'+esc(item.name)+'</b><small>'+esc(item.base)+'</small></div>'+
@@ -97,9 +98,9 @@
       '<small>'+esc(context)+'</small>'+
       (item.ice?'<p>Somente a habilidade selecionada. Fragmentos de Gelo (nível '+item.ice+') contra inimigos congelados ficam fora do cálculo.</p>':'')+
       (issues.length?(item.capture?
-        (o&&a.CombinedDPS>0&&o.CombinedDPS>0&&issues.every(x=>x.startsWith('Modificadores sem suporte'))?
-          '<p><strong>DPS parcial</strong> · '+fmt(a.CombinedDPS)+' → '+fmt(o.CombinedDPS)+' '+delta(100,o.CombinedDPS/a.CombinedDPS*100,false,'%')+'</p><p>O motor não calculou todos os efeitos. Confira os detalhes antes de comprar.</p>':
-          '<p class="mk-alert">Troca com pendências · '+esc(issues[0])+'</p>')+
+        (o&&a.CombinedDPS>0&&o.CombinedDPS>0&&c.baseName===item.base?
+          '<p><strong>'+(c.unsupported?.length?'DPS parcial':'DPS hipotético')+'</strong> · '+fmt(a.CombinedDPS)+' → '+fmt(o.CombinedDPS)+' '+delta(100,o.CombinedDPS/a.CombinedDPS*100,false,'%')+'</p>':'')+
+        '<p class="mk-alert">Troca com pendências · '+esc(issues[0])+'</p>'+
         '<details><summary>Ver limitações da troca</summary>'+issues.map(esc).join(' · ')+'</details>':
         '<p class="mk-alert">Fora do ranking · '+issues.map(esc).join(' · ')+'</p>'):
         '<div class="mk-strip"><div>DPS combinado<b>'+delta(100,o.CombinedDPS/a.CombinedDPS*100,false,'%')+'</b></div>'+
@@ -146,9 +147,9 @@
       const sourceName=source.active?'Anúncios conectados':source.offline?'Fonte de anúncios indisponível':'Sem provedor de anúncios';
       root.innerHTML='<form id="mkForm"><div class="mk-top"><div><span class="mk-mark">◆</span> '+esc(b.character.className)+' · nível '+esc(b.character.level)+'</div><small>'+sourceName+'</small></div>'+
         '<div class="mk-grid"><label>Equipamento<select id="mkSlot">'+opts(slots,first)+'</select></label>'+
-        '<label>Fonte<select id="mkMode">'+opts([...(app?.item?[['capture','Item compartilhado']]:[]),...(source.active?[['feed','Anúncios autorizados']]:[]),['unique','Únicos · preços de referência'],['guided','Raros · busca guiada no Trade'],['saved','Itens das builds salvas'],['file','Lote de ofertas em JSON']],source.active?'feed':'unique')+'</select></label></div>'+
+        '<label>Fonte<select id="mkMode">'+opts([...(app?.item?[['capture','Prints do Trade']]:[]),...(source.active?[['feed','Anúncios autorizados']]:[]),['unique','Únicos · preços de referência'],['guided','Raros · busca guiada no Trade'],['saved','Itens das builds salvas'],['file','Lote de ofertas em JSON']],source.active?'feed':'unique')+'</select></label></div>'+
         '<section class="mk-equipped"><small>Equipado</small><b id="mkCurrent"></b><small id="mkBase"></small></section>'+
-        (app?.enabled?'<div class="mk-phone"><small>Para comparar uma peça, compartilhe o print com o ExileLab. Compartilhar a página guarda só a pesquisa.</small>'+
+        (app?.enabled?'<div class="mk-phone"><small>Compartilhe até três prints com o ExileLab, uma peça por imagem. Compartilhar a página guarda só a pesquisa.</small>'+
           (app.shared?'<div id="mkReceived"><strong>Pesquisa recebida · '+esc(app.shared.league)+'</strong>'+
           '<small>O endereço abre a pesquisa original com os filtros dela. Nenhuma oferta foi importada.</small>'+
           official(app.shared.url,'Reabrir pesquisa recebida')+'</div>':'')+'</div>':'')+
@@ -169,6 +170,80 @@
         '<div id="mkStatus" role="status" aria-live="polite"></div><div id="mkResults"></div>'+
         '<small class="mk-foot">Projeto independente, sem vínculo ou endosso da Grinding Gear Games. Preços agregados por <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener noreferrer">poe.ninja</a>.</small>';
       const val=id=>$(id).value;
+      const drafts=app?.item?marketCaptureBatch(app.item):[];
+      // Keep edits in this modal only. One unreadable print cannot cancel the others.
+      function readDrafts(){
+        return drafts.map((text,index)=>{
+          try{
+            const parsed=readMarketCapture(text),item=identify(parsed.raw,catalog);
+            if(!category(item.kind))throw Error('Base ausente no catálogo do PoB2. Confira a segunda linha.');
+            return {item:{...item,capture:true,number:index+1,ice:parsed.ice,labelPrice:parsed.price,
+              estimatedQuality:parsed.estimatedQuality},warnings:parsed.warnings};
+          }catch(e){return {error:e.message}}
+        });
+      }
+      function reviewDrafts(cards){
+        const box=$('mkReview');
+        if(!box)return;
+        box.replaceChildren();
+        cards.forEach(({item,error},i)=>{
+          const panel=document.createElement('details');
+          panel.open=!!error;
+          const summary=document.createElement('summary');
+          summary.textContent=error?'Corrigir print '+(i+1):'Conferir print '+(i+1)+' · '+item.name;
+          panel.append(summary);
+          const edit=document.createElement('textarea');
+          edit.value=drafts[i];edit.rows=8;edit.maxLength=6000;edit.spellcheck=false;
+          edit.setAttribute('aria-label','Texto do print '+(i+1));
+          if(error){
+            const note=document.createElement('p');
+            note.className='mk-alert';note.textContent=error;panel.append(note);
+            if(/base|implícito/i.test(error)&&!/^Rarity:/i.test(drafts[i])){
+              const select=document.createElement('select');
+              select.setAttribute('aria-label','Corrigir base do print '+(i+1));
+              for(const label of ['Selecione a base se a leitura errou','Bastão Sinistro','Bastão Aegis','Bastão de Ataque','Cajado dos Sonhos','Bastão Quebra-Crânios','Bastão de Bolting']){
+                select.add(new Option(label,select.length?label:''));
+              }
+              select.onchange=()=>{
+                if(!select.value)return;
+                const lines=edit.value.split(/\r?\n/);
+                const at=lines.findIndex((x,j)=>j>0&&/bast[aã]o .+|cajado .+|.+ quarterstaff/i.test(x));
+                if(at>0)lines[at]=select.value;
+                else lines.splice(1,/^(?:bast[aã]o|cajado|quarterstaff|danos? |physical damage|qualidade|quality)/i.test(lines[1])?0:1,select.value);
+                edit.value=lines.join('\n');
+              };
+              panel.append(select);
+            }
+          }
+          panel.append(edit);
+          const button=document.createElement('button');
+          button.type='button';button.textContent='Comparar de novo';
+          button.onclick=()=>{
+            if($('mkSearch').disabled)return;
+            box.querySelectorAll('textarea').forEach((field,index)=>drafts[index]=field.value.trim());
+            startCapture();
+          };
+          panel.append(button);box.append(panel);
+        });
+      }
+      function startCapture(){
+        $('mkMode').value='capture';
+        controls();
+        const cards=readDrafts(),first=cards.find(x=>x.item)?.item;
+        reviewDrafts(cards);
+        const cat=category(first?.kind);
+        const row=cat&&(slots.find(t=>t[2]===cat)||slots.find(t=>t[0].startsWith(
+          ['armour.shield','armour.focus','armour.quiver'].includes(cat)?'Weapon 2':'Weapon 1')));
+        if(!row){
+          $('mkStatus').textContent='Confira a leitura abaixo. Você pode corrigir aqui sem tirar outro print.';
+        }else{
+          $('mkSlot').value=row[0];controls(true);
+          if(row[3]==='weapon')$('mkCategory').value=cat;
+          controls();
+          $('mkForm').requestSubmit();
+        }
+        $('mkStatus').scrollIntoView({block:'start'});
+      }
       function selection(){
         const pos=val('mkSlot'),cfg=slots.find(x=>x[0]===pos);
         const eq=b.equipment.find(x=>x.slot===pos),chosen=info.live.find(x=>x.id===+val('mkGroup'));
@@ -201,6 +276,7 @@
           $('mkSet').innerHTML=opts([['','Conforme o XML'],...sets.map((label,i)=>[i+1,label])],'');
         }
         const saved=['saved','capture'].includes(q.mode),guided=q.mode==='guided';
+        if($('mkReview'))$('mkReview').hidden=q.mode!=='capture';
         $('mkSearch').textContent=q.mode==='capture'?'Comparar com o equipado':guided?'Preparar busca de raros':'Pesquisar e simular';
         $('mkFileLabel').hidden=q.mode!=='file';
         $('mkLeagueLabel').hidden=$('mkCapLabel').hidden=saved;
@@ -271,13 +347,19 @@
           const url='/api/economy?league='+encodeURIComponent(q.league);
           let fx;
           if(q.mode==='capture'){
-            const parsed=readMarketCapture(app.item);
-            const x=identify(parsed.raw,catalog);
-            if(!matches(q,x.kind,x.base))throw Error('Escolha uma posição compatível com '+x.base+'.');
-            pool.push({...x,capture:true,ice:parsed.ice,labelPrice:parsed.price});
-            warn.push(...parsed.warnings);
-            if(/physical damage as mana/i.test(q.current||'')&&!/physical damage as mana/i.test(x.raw))
-              warn.unshift('Você perde a recuperação de mana por dano físico desta arma. Confira se consegue manter os ataques.');
+            const cards=readDrafts();
+            for(const [i,card] of cards.entries()){
+              const x=card.item;
+              if(x&&!matches(q,x.kind,x.base))card.error='Selecione uma posição compatível com '+x.base+'.';
+              if(card.error){rejected.push('Print '+(i+1)+' · '+card.error);continue}
+              pool.push(x);
+              const prefix=cards.length>1?'Print '+(i+1)+' · ':'';
+              warn.push(...card.warnings.map(w=>prefix+w));
+              if(/physical damage as mana/i.test(q.current||'')&&!/physical damage as mana/i.test(x.raw))
+                warn.unshift(prefix+'Você perde a recuperação de mana por dano físico desta arma. Confira se consegue manter os ataques.');
+            }
+            reviewDrafts(cards);
+            if(!pool.length)throw Error('Confira os prints abaixo ou ajuste o equipamento.');
           }else if(q.mode==='unique'){
             status('Consultando preços de referência da liga…');
             fx=await request(url+'&kind='+kindFor(q.slot,q.category),signal);
@@ -360,7 +442,10 @@
           const draw=()=>{
             const ranked=M.rank(rows,q.goal);
             const ok=ranked.filter(x=>!x.issues.length).length;
-            status(q.mode==='capture'?(ok?'Comparação concluída':'Confira os requisitos antes de comprar'):ok+' no ranking · '+(ranked.length-ok)+' para revisão · '+at+' de '+pool.length+' avaliados');
+            const computed=ranked.filter(x=>x.c.output).length;
+            const progress=drafts.length>1?computed+' de '+drafts.length+' peças simuladas':computed?'Comparação concluída':'Simulação indisponível';
+            status(q.mode==='capture'?progress+(rejected.length?' · Corrija a leitura abaixo':'')+
+              (computed>ok?' · Confira as pendências':''):ok+' no ranking · '+(ranked.length-ok)+' para revisão · '+at+' de '+pool.length+' avaliados');
             area.innerHTML='<div class="mk-summary">'+esc(q.mode==='capture'?q.chosen.name+' · '+$('mkCurrent').textContent:caption)+'</div>'+(q.mode==='capture'?'':notes())+
               (q.mode==='unique'?'<small>Modelos teóricos ordenados por impacto. A seleção inicial prioriza as referências com mais observações.</small>':'')+
               ranked.map((x,i)=>card(x,i,q)).join('')+
@@ -421,30 +506,23 @@
         }catch(e){status(signal.aborted?'Consulta cancelada.':e.name==='TimeoutError'?'Tempo esgotado. Tente novamente.':e.message)}
         finally{if(valid()){$('mkSearch').disabled=false;$('mkStop').hidden=true}}
       };
-      if(app?.item&&!consumed){
+      if(app?.item){
+        const firstOpen=!consumed;
         consumed=true;
         const settings=document.createElement('details');
         settings.id='mkSettings';
         settings.innerHTML='<summary>Ajustar habilidade ou equipamento</summary>';
         $('mkResults').after(settings);
         settings.append($('mkForm'));
-        const failure=message=>{
-          $('mkStatus').textContent='Não consegui ler a peça inteira. Volte ao app e escolha um print nítido do nome até o preço.';
-          $('mkResults').innerHTML='<details><summary>O que faltou ler?</summary><p>'+esc(message)+'</p></details>';
-        };
-        $('mkMode').value='capture';
-        controls();
-        try{
-          const x=identify(readMarketCapture(app.item).raw,catalog),cat=category(x.kind);
-          const row=slots.find(t=>t[2]===cat)||slots.find(t=>t[0].startsWith(
-            ['armour.shield','armour.focus','armour.quiver'].includes(cat)?'Weapon 2':'Weapon 1'));
-          if(!cat||!row)throw Error('A base não foi identificada pelo PoB2.');
-          $('mkSlot').value=row[0];controls(true);
-          if(row[3]==='weapon')$('mkCategory').value=cat;
-          controls();
-          $('mkForm').requestSubmit();
-        }catch(e){failure(e.message)}
-        $('mkStatus').scrollIntoView({block:'start'});
+        const review=document.createElement('section');
+        review.id='mkReview';
+        settings.before(review);
+        if(firstOpen)startCapture();
+        else{
+          settings.open=true;
+          reviewDrafts(readDrafts());
+          review.hidden=true;
+        }
       }
     }catch(e){
       if(!current())return;

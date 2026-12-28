@@ -693,7 +693,14 @@ function shopCurrencyKey(v){return ({ex:'exalted',exalted:'exalted','exalted orb
 // Preserve the raw listing and flag inferred rarity/augment classification.
 function shopNormalize(s){return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()}
 const SHOP_SKULL_BASE={name:'Skullcrusher Quarterstaff',implicitPattern:/^(?:[2-4]\d|50)% chance to Daze on Hit$/i,cls:'Quarterstaves',basePhysical:[57,118]};
+// Local weapon stats and implicit rolls from the same PoB2 version as the calculator.
+const SHOP_SINISTER={name:'Sinister Quarterstaff',cls:'Quarterstaves',basePhysical:[54,90],aps:1.30,crit:13};
+const SHOP_AEGIS={name:'Aegis Quarterstaff',cls:'Quarterstaves',basePhysical:[63,104],aps:1.30,crit:10,implicitPattern:/^\+(?:1[2-8])% to Block chance$/i};
+const SHOP_STRIKING={name:'Striking Quarterstaff',cls:'Quarterstaves',basePhysical:[51,107],aps:1.35,crit:10,implicitPattern:/^1[2-9]% increased Melee Strike Range with this weapon$/i};
 const SHOP_MOBILE_BASES={
+ 'bastao sinistro':SHOP_SINISTER,'cajado sinistro':SHOP_SINISTER,'sinister quarterstaff':SHOP_SINISTER,
+ 'bastao aegis':SHOP_AEGIS,'cajado aegis':SHOP_AEGIS,'bastao de egide':SHOP_AEGIS,'aegis quarterstaff':SHOP_AEGIS,
+ 'bastao de ataque':SHOP_STRIKING,'cajado de ataque':SHOP_STRIKING,'bastao de golpe':SHOP_STRIKING,'striking quarterstaff':SHOP_STRIKING,
  'bastao quebra-cranios':SHOP_SKULL_BASE,
  'bastao tritura-cranios':SHOP_SKULL_BASE,
  'skullcrusher quarterstaff':SHOP_SKULL_BASE,
@@ -704,10 +711,30 @@ const SHOP_MOBILE_BASES={
  'bolting quarterstaff':{name:'Bolting Quarterstaff',implicit:null,cls:'Quarterstaves'},
  'cajado de bolting':{name:'Bolting Quarterstaff',implicit:null,cls:'Quarterstaves'}
 };
+// Keep the two normal lines and their Bonded counterparts together. The motor
+// decides which bonuses apply to this character from the actual socketed runes.
+const SHOP_BEAST_RUNES=[
+ {name:"Saqawal's Rune of the Sky",normal:'Gain 5% of Damage as Extra Damage of all Elements',bond:'Bonded: 8% chance to gain an additional random Charge when you gain a Charge'},
+ {name:"Farrul's Rune of the Hunt",normal:'50% increased Attack Damage against Rare or Unique Enemies',bond:'Bonded: +1 to Level of all Attack Skills'}
+];
+function shopBeastRunes(lines){
+ const set=SHOP_BEAST_RUNES.filter(x=>lines.includes(x.normal)&&lines.includes(x.bond));
+ return set.length&&set.length*2===lines.length?set.map(x=>x.name):null;
+}
 function shopMobileMod(line){
  const original=line.trim(),s=shopNormalize(original).replace(/[.,](?=\d+%)/g,'.').replace(/\.$/,'');
  const n='(\\d+(?:[.,]\\d+)?)';
+ for(const {normal,bond} of SHOP_BEAST_RUNES)for(const text of [normal,bond])if(shopNormalize(text)===s)return text;
  const rules=[
+  ['^\\+?'+n+'% (?:de bonus de dano critico|para o bonus de dano critico|to critical damage bonus)$',m=>'+'+m[1]+'% to Critical Damage Bonus'],
+  ['^\\+?'+n+'% (?:de chance de bloqueio|para a chance de bloqueio|to block chance)$',m=>'+'+m[1]+'% to Block chance'],
+  ['^'+n+'% (?:de aumento no alcance de (?:ataque|golpe) corpo a corpo com esta arma|increased melee strike range with this weapon)$',m=>m[1]+'% increased Melee Strike Range with this weapon'],
+  ['^aumento de '+n+'% no alcance de (?:ataque|golpe) corpo a corpo com esta arma$',m=>m[1]+'% increased Melee Strike Range with this weapon'],
+  ['^\\+?'+n+' (?:para a classificacao de precisao|para a precisao|to accuracy rating)$',m=>'+'+m[1]+' to Accuracy Rating'],
+  ['^ganhe 5% de dano como dano extra de todos os elementos$',()=>SHOP_BEAST_RUNES[0].normal],
+  ['^aumento de 50% no dano de ataque contra inimigos raros ou unicos$',()=>SHOP_BEAST_RUNES[1].normal],
+  ['^(?:vinculado|ligado): 8% de chance de ganhar uma carga aleatoria adicional ao ganhar uma carga$',()=>SHOP_BEAST_RUNES[0].bond],
+  ['^(?:vinculado|ligado): \\+1 (?:ao|para o) nivel de todas as habilidades de ataque$',()=>SHOP_BEAST_RUNES[1].bond],
   ['^adiciona(?: de)? '+n+' a '+n+' (?:de )?dano(?:s)? (?:de )?(frio|gelo|eletrico|raio|fogo|fisico|caos)$',m=>'Adds '+m[1]+' to '+m[2]+' '+({frio:'Cold',gelo:'Cold',eletrico:'Lightning',raio:'Lightning',fogo:'Fire',fisico:'Physical',caos:'Chaos'})[m[3]]+' Damage'],
   ['^aumenta o dano de (fogo|frio|gelo|raio|eletrico|fisico|caos) em '+n+' a '+n+'$',m=>'Adds '+m[2]+' to '+m[3]+' '+({frio:'Cold',gelo:'Cold',eletrico:'Lightning',raio:'Lightning',fogo:'Fire',fisico:'Physical',caos:'Chaos'})[m[1]]+' Damage'],
   ['^ganhe '+n+' de (vida|mana) por inimigo morto$',m=>'Gain '+m[1]+' '+(m[2]==='vida'?'Life':'Mana')+' per Enemy Killed'],
@@ -735,7 +762,7 @@ function shopMobileMod(line){
  throw Error('Modificador ainda não reconhecido: '+original+'. Não calculamos ignorando atributos.');
 }
 function shopMobileItem(lines,physicalDps=null){
- let rarity='',cls='',name='',base=null,bi=-1,quality=null,level=null,req='',corrupted=false,props=[],mods=[],sockets='',started=false,qualityInferred=false,unknownMods=[];
+ let rarity='',cls='',name='',base=null,bi=-1,quality=null,level=null,req='',corrupted=false,sanctified=false,props=[],mods=[],sockets='',started=false,qualityInferred=false,unknownMods=[];
  for(let i=0;i<lines.length;i++){
   const line=lines[i],s=shopNormalize(line);
   const m=line.match(/^(?:Rarity|Raridade)\s*:\s*(.+)$/i);
@@ -758,6 +785,7 @@ function shopMobileItem(lines,physicalDps=null){
   if((m=s.match(/^(?:solicitar|requer|requires|requisitos)\s*:\s*(?:nivel|level)\s+(\d+)(.*)$/))){let tail=m[2].replace(/\s*,\s*/g,', ').replace(/\s+$/, '').replace(/\b(?:de\s+)?(destreza|inteligencia|forca|dex|des|int|str|for)\b/gi,(_,v)=>({destreza:'Dex',inteligencia:'Int',forca:'Str',dex:'Dex',des:'Dex',int:'Int',str:'Str',for:'Str'})[v.toLowerCase()]);if(tail&&!/^(?:, \d+ (?:Dex|Str|Int))*$/.test(tail))throw Error('Requisitos não reconhecidos: '+line);req='Requires: Level '+m[1]+tail;continue}
   if((m=s.match(/^(?:sockets|encaixes)\s*:\s*(.*)$/))){if(!/^[s\s-]+$/i.test(m[1]))throw Error('Formato de encaixes não reconhecido.');sockets='Sockets: '+m[1].toUpperCase();continue}
   if(/^(?:corrompido|corrupted)$/.test(s)){corrupted=true;continue}
+  if(/^(?:santificado|santificada|sanctified)$/.test(s)){sanctified=true;continue}
   // Browser translations sometimes render Daze as stun or reverse "on Hit". Only map this on the verified Skullcrusher base, not on arbitrary affixes.
   if(base===SHOP_SKULL_BASE&&(m=s.match(/^(\d+)% (?:de chance de (?:atordoar ao ser atingido|desorientar ao atingir|desorientar ao acertar|atordoar ao atingir)|chance to daze on hit)$/))&&+m[1]>=20&&+m[1]<=50){mods.push(m[1]+'% chance to Daze on Hit');continue}
   try{mods.push(shopMobileMod(line))}catch(e){unknownMods.push(line)}
@@ -785,16 +813,20 @@ function shopMobileItem(lines,physicalDps=null){
    rune=mods.slice(0,2);explicit=mods.slice(2);stormRunes=count;
   }
  }
- if(rune.some(x=>!/^(?:Adds \d+ to \d+ (?:Cold|Lightning|Fire|Physical) Damage|\d+% increased Physical Damage|Bonded: \d+% increased (?:effect of Fully Broken Armour|Magnitude of Shock you inflict|Ignite Magnitude))$/i.test(x)))throw Error('Não foi possível separar os modificadores de runa do anúncio.');
+ const beastRunes=shopBeastRunes(rune);
+ if(!beastRunes&&rune.some(x=>!/^(?:Adds \d+ to \d+ (?:Cold|Lightning|Fire|Physical) Damage|\d+% increased Physical Damage|Bonded: \d+% increased (?:effect of Fully Broken Armour|Magnitude of Shock you inflict|Ignite Magnitude))$/i.test(x)))throw Error('Não foi possível separar os modificadores de runa do anúncio.');
  if(explicit.some(x=>/^Bonded:/i.test(x)))throw Error('Modificador vinculado fora do grupo de runas. Copie o anúncio completo.');
- if(!rarity){if(explicit.length!==6)throw Error('Raridade ausente. Inclua Raridade: Raro, Único ou Mágico antes do nome.');rarity='Rare'}
+ // One hybrid physical/accuracy prefix produces two printed stat lines.
+ const hybrid=explicit.length===7 && [/^\d+% increased Physical Damage$/i,/^\+\d+ to Accuracy Rating$/i].every(rx=>explicit.filter(x=>rx.test(x)).length===1);
+ if(!rarity){if(explicit.length!==6&&!hybrid)throw Error('Raridade ausente. Inclua Raridade: Raro, Único ou Mágico antes do nome.');rarity='Rare'}
  const warnings=['Importação de anúncio sem cabeçalhos completos: verifique raridade, origem dos afixos e runas. Simulação estimada.'];
  if(qualityInferred)warnings.push('Qualidade de +'+quality+'% estimada a partir do DPS físico informado e da base sem modificadores físicos locais. Confirme no Trade.');
  if(!hasImplicit&&!sockets&&!stormRunes)warnings.push('A base possui propriedades próprias; não foram inferidas runas nem adicionados bônus ocultos manualmente. A origem dos afixos do anúncio não está confirmada.');
  if(stormRunes)warnings.push('Os valores agrupados correspondem a '+stormRunes+' '+(stormRunes===1?'Runa da Tempestade Maior':'Runas da Tempestade Maiores')+'. Efeitos importados uma única vez; quantidade e identidade inferidas, confirme os encaixes no Trade. O dano de raio nativo da base não foi adicionado manualmente.');
- if(rune.length&&!sockets&&!stormRunes)warnings.push('Encaixes não informados: modificadores de runa reconhecidos pelo grupo anterior ao implícito; quantidade e identidade das runas não confirmadas.');
- const blocks=[['Item Class: '+cls,'Rarity: '+rarity,name,base.name],['Quality: +'+quality+'%',...props],[req],...(sockets?[[sockets]]:[]),['Item Level: '+level],...(rune.length?[rune.map(x=>x+' (rune)')]:[]),...(hasImplicit?[[mods[ii]+' (implicit)']]:[]),explicit,...(corrupted?[['Corrupted']]:[])];
- return {normalized:blocks.filter(x=>x.length).map(x=>x.join('\n')).join('\n--------\n'),warnings};
+ if(rune.length&&!sockets&&!stormRunes&&!beastRunes)warnings.push('Encaixes não informados: modificadores de runa reconhecidos pelo grupo anterior ao implícito; quantidade e identidade das runas não confirmadas.');
+ const blocks=[['Item Class: '+cls,'Rarity: '+rarity,name,base.name],['Quality: +'+quality+'%',...props],[req],...(sockets?[[sockets]]:[]),['Item Level: '+level],...(rune.length?[rune.map(x=>x+' (rune)')]:[]),...(hasImplicit?[[mods[ii]+' (implicit)']]:[]),explicit,...(corrupted?[['Corrupted']]:[]),...(sanctified?[['Sanctified']]:[])];
+ return {normalized:blocks.filter(x=>x.length).map(x=>x.join('\n')).join('\n--------\n'),warnings,
+   data:{rarity,level,quality,req,props,rune,beastRunes,implicit:hasImplicit?mods[ii]:null,explicit,corrupted,sanctified,sockets}};
 }
 function shopOfferFromText(raw){
  const text=String(raw||'').trim();if(!text||text.length>16000)throw Error('Cole o texto completo de um equipamento.');
