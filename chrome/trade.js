@@ -28,6 +28,9 @@
     }
     if(!mods.explicit.length||box.querySelector('.grantedSkill,.grantedSkillMod,.scourgeMod,.unveiledMod'))throw Error('Formato sem leitura segura. Confira esta peça no Mercado do Lab.');
     const lines=['Rarity: '+rarity,...(['Rare','Unique'].includes(rarity)?[name]:[]),base,'--------','Quality: +'+quality+'%'];
+    const required=clean(box.querySelector('.requirements [data-field="lvl"]')).match(/\d+/)?.[0]||
+      clean(box.querySelector('.requirements')).match(/\bLevel\s*:?\s*(\d+)/i)?.[1];
+    if(required)lines.push('--------','Requires: Level '+required);
     const sockets=row.querySelectorAll('.sockets .socket').length;
     if(sockets)lines.push('--------','Sockets: '+Array(sockets).fill('S').join(' '));
     lines.push('--------','Item Level: '+level);

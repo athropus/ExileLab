@@ -177,8 +177,17 @@ function M.compare(build, m)
         projection={missing=gap,level=build.characterLevel+gap.level}
         local ok, projected=pcall(function()
           local trial=env
-          if gap.Str or gap.Dex or gap.Int then
-            trial=calculate({repSlotName=m.slot,repItem=item},gap)
+          local add, short = {}, gap
+          -- Percentage penalties can leave a residual shortfall after a flat bonus.
+          -- Recheck with the native rules, never accumulate bonuses across candidates.
+          for pass=1,3 do
+            if not (short.Str or short.Dex or short.Int) then break end
+            for _,key in ipairs({"Str","Dex","Int"}) do
+              if short[key] then add[key]=(add[key] or 0)+short[key] end
+            end
+            trial=calculate({repSlotName=m.slot,repItem=item},add)
+            short={level=0}
+            problems(trial,projection.level,short)
           end
           local main=trial.player.mainSkill
           assert(trial.weaponSet==base.weaponSet and main.activeEffect.grantedEffect.id==id and enabled(main)

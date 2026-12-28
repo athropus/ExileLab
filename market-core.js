@@ -178,13 +178,13 @@
     if(!p)return null;
     const missing=p.missing,names={Dex:'Destreza',Int:'Inteligência',Str:'Força'};
     const gaps=Object.keys(names).filter(k=>missing[k]>0).map(k=>'+'+missing[k]+' de '+names[k]);
-    if(missing.level>0)gaps.push('nível '+p.level+' (faltam '+missing.level+' níveis)'.replace('faltam 1 níveis','falta 1 nível'));
+    if(missing.level>0)gaps.push('nível '+p.level+(missing.level===1?' (falta 1 nível)':' (faltam '+missing.level+' níveis)'));
     const dps=p.output?.CombinedDPS,base=market.baseline.CombinedDPS;
     const fmt=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2});
     const pct=(dps/base-1)*100;
     return {gaps:'Para viabilizar a troca · '+gaps.join(' · '),dps:Number.isFinite(dps)&&base>0?
-      'DPS projetado · '+fmt(base)+' → '+fmt(dps)+' ('+(pct>0?'+':'')+fmt(pct)+'%)':'',
-      note:'Atributos virtuais apenas nesta simulação.'+(missing.level?' O nível libera o requisito sem conceder bônus ou passivas.':'')};
+      (c.unsupported?.length?'DPS projetado parcial · ':'DPS projetado · ')+fmt(base)+' → '+fmt(dps)+' ('+(pct>0?'+':'')+fmt(pct)+'%)':'',
+      note:(missing.Dex||missing.Str||missing.Int?'Atributos virtuais apenas nesta simulação. ':'')+(missing.level?'O nível libera o requisito sem conceder bônus ou passivas.':'')};
   }
   function inspect(item,c,market){
     const errors=[...(c.issues||[])],o=c.output,a=market.baseline;

@@ -165,3 +165,12 @@ test('o motor recusa lotes misturados, payload inválido e variantes sem identif
   assert.equal(sim(m).market.models.length,1);
   for(const p of [{models:[{}]},{models:[...Array(9).fill(m.models[0])]},{items:['Rarity: RARE']},{audit:false},{slot:'any'}])assert.throws(()=>sim({...m,...p}));
 });
+
+test('DPS projetado mantém o déficit de nível separado dos atributos virtuais',()=>{
+  for(const [missing,level,expect] of [[{level:1},80,'falta 1 nível'],[{level:2,Str:20},81,'+20 de Força'],[{level:0,Dex:5,Int:17},79,'+17 de Inteligência']]){
+    const r=M.projection({projection:{missing,level,output:{CombinedDPS:12345}}},{baseline:{CombinedDPS:10000}});
+    assert.ok(r.gaps.includes(expect));assert.match(r.dps,/23,45%/);
+  }
+  assert.equal(M.projection({},{}),null);
+  assert.equal(M.projection({projection:{missing:{Dex:10}}},{baseline:{CombinedDPS:100}}).dps,'');
+});
