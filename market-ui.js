@@ -1,4 +1,4 @@
-/* global readMarketCapture, marketCaptureBatch, ExileMarket, shopRows, shopQuery, shopNew, shopOptions, shopWeightDefaults,
+/* global ExileClipboard, readMarketCapture, marketCaptureBatch, ExileMarket, shopRows, shopQuery, shopNew, shopOptions, shopWeightDefaults,
    shopEligible, SHOP_WEAPON_CATS, SHOP_CAT_NAMES, shopUrl, shopModal, itemName,
    parseXML, showModal, modal, state, selected, hashXML, CALC_COMMIT, SHOP_AFFIX_MAP, $, esc */
 (()=>{
@@ -8,7 +8,7 @@
     'One Hand Sword':'weapon.onesword','Two Hand Sword':'weapon.twosword','One Hand Axe':'weapon.oneaxe',
     'Two Hand Axe':'weapon.twoaxe',Charm:'flask',Jewel:'jewel'};
   const category=kind=>categoryMap[kind]||(!kind||kind==='ambiguous'?'':(
-    ['Helmet','Boots','Gloves','Shield','Focus','Quiver'].includes(kind)?'armour.':
+    ['Helmet','Boots','Gloves','Shield','Buckler','Focus','Quiver'].includes(kind)?'armour.':
     ['Amulet','Belt','Ring'].includes(kind)?'accessory.':'weapon.')+kind.toLowerCase());
   const names={divine:'Div',exalted:'Ex',chaos:'Caos'};
   const goals=[['balanced','Equilíbrio'],['damage','Dano'],['defence','Defesa'],['mana','Mana e Spirit'],['value','Custo-benefício']];
@@ -85,32 +85,40 @@
       Object.entries(metricLabels).filter(([k])=>Number.isFinite(a[k])||Number.isFinite(o[k])).map(([k,l])=>
         '<tr><td>'+l+'</td><td>'+fmt(a[k])+'</td><td>'+fmt(o[k])+'</td><td>'+delta(a[k],o[k],/^Req|^Mana.*Cost$/.test(k))+'</td></tr>').join('')+'</tbody></table>';
   }
+  function losses(a,o){
+    const drops=['FireResist','ColdResist','LightningResist','ChaosResist'].filter(k=>Number.isFinite(o[k])&&o[k]<a[k])
+      .map(k=>metricLabels[k].replace(' (%)','')+' '+fmt(a[k])+'% → '+fmt(o[k])+'%');
+    if(o.ManaLeechRateTotal<a.ManaLeechRateTotal)drops.push('Dreno de mana/s '+fmt(a.ManaLeechRateTotal)+' → '+fmt(o.ManaLeechRateTotal));
+    return drops.length?'<p class="mk-alert">'+drops.join(' · ')+'</p>':'';
+  }
   function card(row,i,q){
     const {item,c,issues,impact,value,market}=row,a=market.baseline,o=c.output;
     const p=item.cost>0?'≈ '+money(item.cost)+' '+names[q.currency]:'';
     const exact=item.price?money(Number(String(item.price.amount).replace(',','.')))+' '+names[item.price.currency]:'';
-    const context=item.capture?'Print '+item.number+' · '+(item.labelPrice||'sem preço confirmado')+
+    const pasted=item.copied||item.capture;
+    const context=item.copied?(item.warnings.length?'Estimativa · confira os detalhes nas notas':'') :item.capture?'Print '+item.number+' · '+(item.labelPrice||'sem preço confirmado')+
       (item.estimatedQuality!=null?' · qualidade '+item.estimatedQuality+'% (estimada)':''):item.model?'Modelo PoB2 · '+(item.count==null?'preço agregado':fmt(item.count)+' observações'):
       item.price?'Observado em '+when(item.observedAt):'Equipamento salvo';
     return '<article class="mk-card'+(issues.length?' mk-review':'')+'"><div class="mk-head"><span class="mk-rank">'+
       (issues.length?'!':String(i+1).padStart(2,'0'))+'</span><div><b>'+esc(item.name)+'</b><small>'+esc(item.base)+'</small></div>'+
-      '<div class="mk-price">'+(exact||p)+(exact&&item.price.currency!==q.currency?'<small>'+p+'</small>':'')+'</div></div>'+
-      '<small>'+esc(context)+'</small>'+
-      (item.capture&&c.inactiveBonded?.length?
+      '<div class="mk-price">'+(item.copied?esc(item.labelPrice||''):exact||p)+(exact&&item.price.currency!==q.currency?'<small>'+p+'</small>':'')+'</div></div>'+
+      (context?'<small>'+esc(context)+'</small>':'')+
+      (pasted&&c.inactiveBonded?.length?
         '<details><summary>Runas · efeitos vinculados inativos ('+c.inactiveBonded.length+')</summary>'+
         '<p>O PoB2 aplicou os efeitos normais das runas. Esta build não ativa os seguintes efeitos vinculados.</p>'+
         '<pre>'+esc(c.inactiveBonded.join('\n'))+'</pre></details>':'')+
       (item.ice?'<p>Somente a habilidade selecionada. Fragmentos de Gelo (nível '+item.ice+') contra inimigos congelados ficam fora do cálculo.</p>':'')+
-      (issues.length?(item.capture?
+      (issues.length?(pasted?
         (o&&a.CombinedDPS>0&&o.CombinedDPS>0&&c.baseName===item.base?
           '<p><strong>'+(c.unsupported?.length?'DPS parcial':'DPS hipotético')+'</strong> · '+fmt(a.CombinedDPS)+' → '+fmt(o.CombinedDPS)+' '+delta(100,o.CombinedDPS/a.CombinedDPS*100,false,'%')+'</p>':'')+
         '<p class="mk-alert">Troca com pendências · '+esc(issues[0])+'</p>'+
-        '<details><summary>Ver limitações da troca</summary>'+issues.map(esc).join(' · ')+'</details>':
+        (issues.length>1?'<details><summary>Ver limitações da troca</summary>'+issues.slice(1).map(esc).join(' · ')+'</details>':''):
         '<p class="mk-alert">Fora do ranking · '+issues.map(esc).join(' · ')+'</p>'):
         '<div class="mk-strip"><div>DPS combinado<b>'+delta(100,o.CombinedDPS/a.CombinedDPS*100,false,'%')+'</b></div>'+
         '<div>Escudo<b>'+delta(a.EnergyShield,o.EnergyShield)+'</b></div><div>Impacto<b>'+delta(0,impact)+'</b></div>'+
-        (item.capture?'<div>Mana livre<b>'+delta(a.ManaUnreserved,o.ManaUnreserved)+'</b></div>':'<div>Pontos/'+names[q.currency]+'<b>'+fmt(value)+'</b></div>')+'</div>')+
-      (item.capture&&o&&!issues.length?'<p><strong>'+(impact>0?'Melhora':impact<0?'Piora':'Sem mudança')+' no critério escolhido</strong> · DPS combinado de '+fmt(a.CombinedDPS)+' para '+fmt(o.CombinedDPS)+'</p>':'')+
+        (pasted?'<div>Mana livre<b>'+delta(a.ManaUnreserved,o.ManaUnreserved)+'</b></div>':'<div>Pontos/'+names[q.currency]+'<b>'+fmt(value)+'</b></div>')+'</div>')+
+      (pasted&&o&&!issues.length?'<p><strong>'+(impact>0?'Melhora':impact<0?'Piora':'Sem mudança')+' no critério escolhido</strong> · DPS combinado de '+fmt(a.CombinedDPS)+' para '+fmt(o.CombinedDPS)+'</p>':'')+
+      (item.copied&&o?losses(a,o):'')+
       '<details><summary>Comparação com o equipado</summary>'+
       (o?metricTable(a,o):'')+'<h4>Equipado</h4><pre>'+esc(q.current||'Posição vazia')+'</pre>'+
       '<h4>'+(item.model?'Modelo teórico do PoB2':'Item avaliado')+'</h4><pre>'+esc(item.raw||c.model||'Sem modelo compatível')+'</pre></details>'+
@@ -127,6 +135,7 @@
     return new DOMParser().parseFromString(b.originalXML,'application/xml').querySelector('PathOfBuilding2 > Import')?.getAttribute('lastLeague')||'';
   }
   let cache;
+  const baskets=new WeakMap();
   async function open(slot,resume=false){
     const original=state[selected];
     if(!shopEligible(original))return shopModal(slot);
@@ -138,8 +147,10 @@
     modal.addEventListener('close',()=>life.abort(),{once:true});
     try{
       const b=parseXML(original.originalXML);
-      const [catalog,source]=await Promise.all([cache||request('/market-catalog.json',life.signal),
-        request('/api/listings',life.signal).catch(()=>({active:false,offline:true}))]);
+      const desktop=!app?.enabled;
+      const providers=request('/api/listings',life.signal).catch(()=>({active:false,offline:true}));
+      const catalog=await (cache||request('/market-catalog.json',life.signal));
+      const source=desktop?{}:await providers;
       if(!current())return;
       if(catalog.commit!==CALC_COMMIT)throw Error('O catálogo precisa da mesma versão do motor. Recarregue a página.');
       cache=catalog;
@@ -148,32 +159,150 @@
       const first=slots.find(x=>x[0]===slot)?.[0]||slots[0][0];
       const lg=leagueOf(b);
       const opts=shopOptions;
-      const sourceName=source.active?'Anúncios conectados':source.offline?'Fonte de anúncios indisponível':'Sem provedor de anúncios';
-      root.innerHTML='<form id="mkForm"><div class="mk-top"><div><span class="mk-mark">◆</span> '+esc(b.character.className)+' · nível '+esc(b.character.level)+'</div><small>'+sourceName+'</small></div>'+
-        '<div class="mk-grid"><label>Equipamento<select id="mkSlot">'+opts(slots,first)+'</select></label>'+
-        '<label>Fonte<select id="mkMode">'+opts([...(app?.item?[['capture','Prints do Trade']]:[]),...(source.active?[['feed','Anúncios autorizados']]:[]),['unique','Únicos · preços de referência'],['guided','Raros · busca guiada no Trade'],['saved','Itens das builds salvas'],['file','Lote de ofertas em JSON']],source.active?'feed':'unique')+'</select></label></div>'+
-        '<section class="mk-equipped"><small>Equipado</small><b id="mkCurrent"></b><small id="mkBase"></small></section>'+
+      const sources=[...(app?.item?[['capture','Prints do Trade']]:[]),...(source.active?[['feed','Anúncios autorizados']]:[]),
+        ['unique','Únicos · preços de referência'],['saved','Itens das builds salvas'],['file','Ofertas em JSON']];
+      const modes=desktop?'<div class="mk-modes" role="group" aria-label="Ações do mercado">'+
+        '<button type="button" data-source="copy" aria-pressed="true">Colar item</button>'+
+        '<button type="button" data-source="guided" aria-pressed="false">Buscar no Trade</button>'+
+        '<select id="mkMode" aria-label="Outras fontes"><option hidden value="copy">Outras fontes</option>'+
+        '<option hidden value="guided">Outras fontes</option>'+opts(sources,'')+'</select></div>':
+        '<label>Fonte<select id="mkMode">'+opts([...sources,['guided','Raros · busca guiada no Trade']],source.active?'feed':'guided')+'</select></label>';
+      const editor=desktop?'<section id="mkCopy" class="mk-pane" aria-labelledby="mkTitle">'+
+        '<div class="mk-row"><h3 id="mkTitle">Itens do Trade</h3><span id="mkCount"></span></div>'+
+        '<p id="mkHelp">Na extensão, use <strong>Copiar item</strong> em inglês ou no formato PoB2. Cole aqui uma peça por vez ou várias juntas.</p>'+
+        '<div class="mk-drop"><textarea id="mkPaste" rows="2" maxlength="136000" spellcheck="false" aria-label="Item copiado" aria-describedby="mkHelp mkFeedback" aria-keyshortcuts="Control+V Meta+V"></textarea>'+
+        '<button id="mkRead" type="button">Colar da área de transferência</button></div>'+
+        '<div id="mkFeedback" role="status" class="mk-alert"></div><small id="mkMatch"></small><div id="mkCopies"></div>'+
+        '<button id="mkClear" type="button" hidden>Limpar lista</button></section>':'';
+      root.innerHTML='<form id="mkForm">'+modes+
         (app?.enabled?'<div class="mk-phone"><small>Compartilhe até três prints com o ExileLab, uma peça por imagem. Compartilhar a página guarda só a pesquisa.</small>'+
           (app.shared?'<div id="mkReceived"><strong>Pesquisa recebida · '+esc(app.shared.league)+'</strong>'+
           '<small>O endereço abre a pesquisa original com os filtros dela. Nenhuma oferta foi importada.</small>'+
           official(app.shared.url,'Reabrir pesquisa recebida')+'</div>':'')+'</div>':'')+
-        '<div class="mk-grid"><label id="mkCategoryLabel">Tipo de arma<select id="mkCategory"></select></label>'+
-        '<label id="mkLeagueLabel">Liga<input id="mkLeague" maxlength="80" value="'+esc(lg)+'" placeholder="Liga do personagem"></label>'+
+        '<div class="mk-layout">'+editor+
+        '<section id="mkBuild" class="mk-pane" aria-label="Opções da build">'+
+        '<div class="mk-row"><h3>Na sua build</h3><small>'+esc(b.character.className)+' · nível '+esc(b.character.level)+'</small></div>'+
+        '<div class="mk-grid"><label>Equipamento<select id="mkSlot">'+opts(slots,first)+'</select></label>'+
+        '<label id="mkCategoryLabel">Tipo de arma<select id="mkCategory"></select></label>'+
+        '<section class="mk-equipped"><small>Equipado</small><b id="mkCurrent"></b><small id="mkBase"></small></section>'+
         '<label>Habilidade<select id="mkGroup">'+opts(info.live.map(x=>[x.id,x.name]),info.pick.id)+'</select></label>'+
-        '<label id="mkSetLabel">Golpe calculado<select id="mkSet"></select></label></div>'+
-        '<small id="mkMechanics"></small><div id="mkReason" class="mk-reason"></div>'+
-        '<div class="mk-grid"><label id="mkCapLabel">Orçamento<div class="mk-amount"><input id="mkCap" inputmode="decimal" autocomplete="off" placeholder="Sem teto" aria-label="Orçamento máximo">'+
-        '<select id="mkCurrency" aria-label="Moeda">'+opts(Object.entries(names),'divine')+'</select></div></label>'+
-        '<label>Prioridade<select id="mkGoal">'+opts(goals,'balanced')+'</select></label></div>'+
+        '<label id="mkSetLabel">Golpe calculado<select id="mkSet"></select></label>'+
+        '<label>Prioridade<select id="mkGoal">'+opts(goals,'balanced')+'</select></label>'+
+        '<label id="mkLeagueLabel">Liga<input id="mkLeague" maxlength="80" value="'+esc(lg)+'" placeholder="Liga do personagem"></label>'+
+        '<label id="mkCapLabel">Orçamento<div class="mk-amount"><input id="mkCap" inputmode="decimal" autocomplete="off" placeholder="Sem teto" aria-label="Orçamento máximo">'+
+        '<select id="mkCurrency" aria-label="Moeda">'+opts(Object.entries(names),'divine')+'</select></div></label></div>'+
         '<label id="mkFileLabel">Arquivo estruturado<input id="mkFile" type="file" accept="application/json,.json"></label>'+
-        '<details id="mkCriteria"><summary>Critérios da busca</summary><div id="mkHints"></div>'+
-        '<small>Os pesos orientam a busca. O ranking usa o DPS combinado do golpe escolhido, defesas, recursos e afecções no PoB2. Não soma golpes distintos nem garante a duração de buffs.</small></details>'+
+        '<details id="mkCriteria"><summary>Detalhes da simulação</summary><small id="mkMechanics"></small><div id="mkReason" class="mk-reason"></div><div id="mkHints"></div>'+
+        '<small>O ranking combina o DPS do golpe escolhido, defesas, recursos e afecções. Os pesos mudam com a prioridade.</small></details></section></div>'+
         '<div class="mk-reason" id="mkExplain"></div><div class="mk-actions"><button type="submit" id="mkSearch">Pesquisar e simular</button>'+
         '<button type="button" id="mkStop" hidden>Cancelar</button><button type="button" id="mkAdvanced">Filtros manuais</button></div>'+
-        '<div id="mkOfficial"></div><small>A simulação envia o XML ao motor do ExileLab. O provedor recebe apenas filtros de busca.</small></form>'+
+        '<div id="mkOfficial"></div><small id="mkPrivacy">Ao simular, o Lab envia o XML e os itens ao motor do ExileLab. A build original fica intacta.</small></form>'+
         '<div id="mkStatus" role="status" aria-live="polite"></div><div id="mkResults"></div>'+
         '<small class="mk-foot">Projeto independente, sem vínculo ou endosso da Grinding Gear Games. Preços agregados por <a href="https://poe.ninja/poe2/economy" target="_blank" rel="noopener noreferrer">poe.ninja</a>.</small>';
+      $('mkForm').onsubmit=e=>e.preventDefault();
+      if(desktop)providers.then(x=>{
+        if(current()&&x.active)$('mkMode').add(new Option('Anúncios autorizados','feed'));
+      });
       const val=id=>$(id).value;
+      // Keep only validated items, in memory and scoped to this imported character.
+      const items=baskets.get(original)||[];
+      if(desktop)baskets.set(original,items);
+      const itemCategory=x=>x.kind==='Flask'?(/Life Flask$/.test(x.base)?'flask.life':/Mana Flask$/.test(x.base)?'flask.mana':''):category(x.kind);
+      const compatible=(item,q)=>matches(q,item.kind,item.base);
+      function chooseItem(x){
+        const cat=itemCategory(x),weap=SHOP_WEAPON_CATS.includes(cat);
+        const off=['armour.shield','armour.buckler','armour.focus','armour.quiver'].includes(cat);
+        // Stay on a deliberately selected ring, charm or weapon set.
+        const row=weap?slots.find(t=>t[0].startsWith(off?'Weapon 2':'Weapon 1')):
+          slots.find(t=>t[0]===val('mkSlot')&&cat&&t[2]===cat)||slots.find(t=>cat&&t[2]===cat);
+        if(!row){controls();return}
+        $('mkSlot').value=row[0];controls(true);
+        if(weap)$('mkCategory').value=cat;
+        controls();
+      }
+      function showCopies(q){
+        const list=$('mkCopies'),total=items.length;
+        const ready=items.filter(x=>compatible(x,q)).length;
+        $('mkCount').textContent=total+' / '+ExileClipboard.limit;
+        $('mkClear').hidden=!total;
+        $('mkSearch').disabled=!ready;
+        $('mkSearch').textContent=ready>1?'Comparar '+ready+' itens':'Comparar com o equipado';
+        $('mkPaste').placeholder=total?'Cole outro item aqui…':'Ctrl + V  ·  Cole o item aqui';
+        $('mkMatch').textContent=ready===total?'':ready+' de '+total+' para esta posição. Selecione outra peça na lista para mudar de grupo.';
+        list.innerHTML=items.map((x,i)=>{
+          const active=compatible(x,q);
+          return '<div class="mk-copy-row'+(active?'':' mk-waiting')+'"><button type="button" data-choose="'+i+
+            '" aria-pressed="'+active+'"><span><strong>'+esc(x.name)+'</strong><small>'+esc(x.base)+
+            (x.estimatedQuality!=null?' · qualidade estimada '+x.estimatedQuality+'%':'')+'</small></span><span class="mk-cost">'+
+            (active?esc(x.labelPrice||'Sem preço'):'Selecionar')+'</span></button>'+
+            '<button type="button" data-remove="'+i+'" aria-label="Remover '+esc(x.name)+'" title="Remover item">×</button></div>';
+        }).join('');
+      }
+      function importCopy(text){
+        if(!current()||val('mkMode')!=='copy')return;
+        const field=$('mkPaste'),note=$('mkFeedback');
+        try{
+          const {added,notes}=ExileClipboard.add(items,text,catalog);
+          // A malformed entry never replaces the existing queue.
+          if(added.length)chooseItem(added[0]);
+          else if(items.length)showCopies(selection());
+          note.textContent=notes.join(' ');
+          field.value='';
+        }catch(e){note.textContent=e.message}
+        field.focus({preventScroll:true});
+        modal.scrollTop=0;
+      }
+      function bindClipboard(){
+        const field=$('mkPaste'),note=$('mkFeedback');
+        for(const btn of root.querySelectorAll('[data-source]'))btn.onclick=()=>{
+          if(val('mkMode')===btn.dataset.source)return;
+          $('mkMode').value=btn.dataset.source;
+          controls();
+          if(val('mkMode')==='copy')field.focus({preventScroll:true});
+        };
+        // Only a deliberate paste in this dialog, never polling the clipboard on focus.
+        modal.addEventListener('paste',e=>{
+          if(!current()||val('mkMode')!=='copy'||!e.clipboardData||
+            (e.target!==field&&e.target.closest('input,textarea,[contenteditable=true]')))return;
+          e.preventDefault();
+          importCopy(e.clipboardData.getData('text/plain'));
+        },{signal:life.signal});
+        modal.addEventListener('keydown',e=>{
+          if(!current()||val('mkMode')!=='copy'||e.isComposing||e.repeat||e.key!=='Enter'||!(e.ctrlKey||e.metaKey))return;
+          e.preventDefault();
+          if(field.value.trim())importCopy(field.value);
+          if(!$('mkSearch').disabled)$('mkForm').requestSubmit();
+          else if(!items.length&&!note.textContent)note.textContent='Cole o item antes de comparar.';
+        },{signal:life.signal});
+        field.oninput=e=>{
+          e.stopPropagation();
+          if(field.value.includes('\n'))importCopy(field.value);
+        };
+        $('mkRead').onclick=async()=>{
+          if(field.value.trim())return importCopy(field.value);
+          try{
+            const text=await navigator.clipboard.readText();
+            importCopy(text);
+          }catch{
+            if(!current())return;
+            note.textContent='O navegador bloqueou a leitura. Use Ctrl + V no campo acima.';
+            field.focus();
+          }
+        };
+        $('mkClear').onclick=()=>{
+          items.length=0;note.textContent='';field.value='';controls();field.focus();
+        };
+        $('mkCopies').onclick=e=>{
+          const btn=e.target.closest('button');
+          if(!btn)return;
+          note.textContent='';
+          if(btn.dataset.choose!=null)return chooseItem(items[+btn.dataset.choose]);
+          items.splice(+btn.dataset.remove,1);
+          if(items.length&&!items.some(x=>compatible(x,selection())))chooseItem(items[0]);
+          else controls();
+          field.focus({preventScroll:true});
+        };
+      }
       const drafts=app?.item?marketCaptureBatch(app.item):[];
       // Keep edits in this modal only. One unreadable print cannot cancel the others.
       function readDrafts(){
@@ -279,9 +408,18 @@
           $('mkSetLabel').hidden=!sets.length;
           $('mkSet').innerHTML=opts([['','Conforme o XML'],...sets.map((label,i)=>[i+1,label])],'');
         }
-        const saved=['saved','capture'].includes(q.mode),guided=q.mode==='guided';
+        const copy=q.mode==='copy',saved=['saved','capture','copy'].includes(q.mode),guided=q.mode==='guided';
+        root.classList.toggle('mk-copying',copy);
+        if(desktop){
+          $('mkCopy').hidden=!copy;
+          $('mkGoal').closest('label').classList.toggle('mk-wide',$('mkSetLabel').hidden);
+          $('mkAdvanced').hidden=copy;
+          $('mkMode').classList.toggle('mk-selected',!copy&&!guided);
+          for(const btn of root.querySelectorAll('[data-source]'))btn.setAttribute('aria-pressed',String(btn.dataset.source===q.mode));
+        }
         if($('mkReview'))$('mkReview').hidden=q.mode!=='capture';
         $('mkSearch').textContent=q.mode==='capture'?'Comparar com o equipado':guided?'Preparar busca de raros':'Pesquisar e simular';
+        if(copy)showCopies(q);
         $('mkFileLabel').hidden=q.mode!=='file';
         $('mkLeagueLabel').hidden=$('mkCapLabel').hidden=saved;
         $('mkGoal').querySelector('option[value=value]').disabled=saved||guided;
@@ -289,12 +427,13 @@
         $('mkMechanics').textContent=['Grupo '+s.id,'Gema '+s.gem.level+' / '+s.gem.quality+'%',...s.tags.map(k=>labels[k]).filter(Boolean)].join(' · ');
         $('mkReason').textContent=(info.estimated?'O XML indica '+(info.declared?.name||'um grupo indisponível')+'. Sugestão pelas gemas ativas: '+info.pick.name+'. ':'')+
           (s.supports.length?'Suportes: '+s.supports.join(', ')+'.':'');
-        $('mkExplain').textContent=({capture:'Confira a habilidade e o espaço equipado. A estimativa depende da leitura correta do print.',unique:'Cada preço é uma estimativa da liga. A simulação usa os valores padrão de um único no PoB2. Não há oferta ou vendedor confirmado.',
+        $('mkExplain').textContent=({copy:'',capture:'Confira a habilidade e o espaço equipado. A estimativa depende da leitura correta do print.',unique:'Cada preço é uma estimativa da liga. A simulação usa os valores padrão de um único no PoB2. Não há oferta ou vendedor confirmado.',
           guided:'O PoB2 estima o valor dos atributos para a sua build. Você abre a pesquisa pronta no site oficial. Os anúncios ficam no Trade, que pode exigir login para usar pesos.',
           saved:'Compara equipamentos compatíveis das versões salvas, sem cotação ou oferta.',
           file:'Arquivo de intercâmbio local, sem verificação do vendedor. O Lab não lê cookies nem coleta anúncios do site.',
           feed:'Ofertas recentes da fonte conectada. Confira disponibilidade e valores antes de negociar.'})[q.mode];
-        $('mkHints').textContent=weights(q).map(x=>SHOP_AFFIX_MAP[x.id]?.pt||x.label).join(' · ')||'Filtro por tipo, nível e orçamento.';
+        $('mkHints').hidden=saved;
+        if(!saved)$('mkHints').textContent=weights(q).map(x=>SHOP_AFFIX_MAP[x.id]?.pt||x.label).join(' · ')||'Filtro por tipo, nível e orçamento.';
         if(q.category&&q.league&&!saved){
           try{
             const cap=val('mkCap').trim()?M.amount(val('mkCap')):null;
@@ -305,11 +444,19 @@
           }catch{/* Validation message on submit. */}
         }
       }
-      $('mkForm').oninput=e=>controls(e.target.id==='mkSlot',e.target.id==='mkGroup');
+      $('mkForm').oninput=e=>{
+        if(e.target.id==='mkMode'&&val('mkMode')==='copy'&&items.length)chooseItem(items[0]);
+        else controls(e.target.id==='mkSlot',e.target.id==='mkGroup');
+      };
       $('mkAdvanced').onclick=()=>{const q=selection();life.abort();shopModal(q.slot)};
       $('mkStop').onclick=()=>ctl?.abort();
       if(app?.enabled&&!source.active)$('mkMode').value='guided';
       controls(true,true);
+      if(desktop){
+        bindClipboard();
+        if(!slot&&items.length)chooseItem(items[0]);
+        if(matchMedia('(pointer:fine)').matches)$('mkPaste').focus({preventScroll:true});
+      }
       const buildHash=await hashXML(b.originalXML);
       if(!current())return;
       if(app?.enabled){
@@ -345,12 +492,19 @@
         try{
           if(!q.category)throw Error('Selecione o tipo de arma.');
           if(q.treeVersion!=='1_0')throw Error('Esta prévia requer uma árvore PoB2 da versão 1_0.');
-          if(!['saved','capture'].includes(q.mode)&&(!q.league||q.league.length>80))throw Error('Confira a liga antes de consultar preços.');
-          q.cap=!['saved','capture'].includes(q.mode)&&val('mkCap').trim()?M.amount(val('mkCap')):null;
+          const local=['copy','saved','capture'].includes(q.mode);
+          if(!local&&(!q.league||q.league.length>80))throw Error('Confira a liga antes de consultar preços.');
+          q.cap=!local&&val('mkCap').trim()?M.amount(val('mkCap')):null;
           const warn=[],rejected=[],pool=[];
           const url='/api/economy?league='+encodeURIComponent(q.league);
           let fx;
-          if(q.mode==='capture'){
+          if(q.mode==='copy'){
+            for(const x of items.filter(x=>compatible(x,q))){
+              pool.push(x);
+              if(x.warnings.length)warn.push(x.name+' · '+x.warnings.join(' '));
+            }
+            if(!pool.length)throw Error('Cole um equipamento compatível com esta posição.');
+          }else if(q.mode==='capture'){
             const cards=readDrafts();
             for(const [i,card] of cards.entries()){
               const x=card.item;
@@ -448,13 +602,20 @@
             const ok=ranked.filter(x=>!x.issues.length).length;
             const computed=ranked.filter(x=>x.c.output).length;
             const progress=drafts.length>1?computed+' de '+drafts.length+' peças simuladas':computed?'Comparação concluída':'Simulação indisponível';
-            status(q.mode==='capture'?progress+(rejected.length?' · Corrija a leitura abaixo':'')+
+            const copied=q.mode==='copy';
+            status(copied?(ok?ok+(ok===1?' item comparado':' itens comparados'):'Sem troca confirmada')+
+              (ranked.length>ok?' · '+(ranked.length-ok)+' para revisão':''):q.mode==='capture'?progress+(rejected.length?' · Corrija a leitura abaixo':'')+
               (ranked.length>ok?' · Confira as pendências':''):ok+' no ranking · '+(ranked.length-ok)+' para revisão · '+at+' de '+pool.length+' avaliados');
-            area.innerHTML='<div class="mk-summary">'+esc(q.mode==='capture'?q.chosen.name+' · '+$('mkCurrent').textContent:caption)+'</div>'+(q.mode==='capture'?'':notes())+
+            area.innerHTML='<div class="mk-summary">'+esc(copied?q.chosen.name+' · '+$('mkCurrent').textContent+' · '+$('mkGoal').selectedOptions[0].textContent:q.mode==='capture'?q.chosen.name+' · '+$('mkCurrent').textContent:caption)+
+              (copied?'<button id="mkBack" type="button">Voltar aos itens ↑</button>':'')+'</div>'+((copied||q.mode==='capture')?'':notes())+
               (q.mode==='unique'?'<small>Modelos teóricos ordenados por impacto. A seleção inicial prioriza as referências com mais observações.</small>':'')+
               ranked.map((x,i)=>card(x,i,q)).join('')+
-              (q.mode==='capture'?'<details><summary>Notas da simulação</summary>'+esc(caption)+notes()+'</details>':'')+
+              ((copied||q.mode==='capture')?'<details><summary>Notas da simulação</summary>'+esc(caption)+notes()+'</details>':'')+
               (at<pool.length?'<button id="mkMore" type="button">Simular mais '+Math.min(16,pool.length-at)+' itens</button>':'');
+            if(copied){
+              $('mkBack').onclick=()=>{modal.scrollTop=0;$('mkPaste').focus({preventScroll:true})};
+              $('mkStatus').scrollIntoView({block:'start'});
+            }
             if($('mkMore')){
               $('mkMore').disabled=$('mkSearch').disabled;
               $('mkMore').onclick=()=>simulate().catch(error);

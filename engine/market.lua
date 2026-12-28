@@ -169,10 +169,11 @@ function M.compare(build, m)
         lines[kind]=#mods
         for _,line in ipairs(mods) do
           if item:CheckModLineVariant(line) then
-            -- PoB2 Item:GetActiveModListForSlotNum records "all" only if rune
-            -- Bonded effects apply. The "idol" state never enables ordinary runes.
-            -- Do not change the calculation or suppress unsupported active lines.
-            if kind=="rune" and line.bonded and line.augmentType=="Rune" and applied.activeBondedState~="all" then
+            -- Mirror Item:GetActiveModListForSlotNum in the pinned PoB2. An idol
+            -- can enable other idols without enabling its own Bonded effects.
+            local bondedActive = applied.activeBondedState=="all" or
+              (applied.activeBondedState=="idol" and line.augmentType=="Idol" and not line.fromIdolUnlockSource)
+            if kind=="rune" and line.bonded and line.augmentType and not bondedActive then
               inactiveBonded[#inactiveBonded+1]=line.line
             elseif line.extra or line.unsupported or line.disabled or kind=="classRequirement" then
               unsupported[#unsupported+1]=line.line or kind

@@ -37,7 +37,70 @@ async function test(){
     await p.goto(server);
     await p.click('#newImport');
     await p.fill('#code',synthetic);
-    for(const id of ['next','confirmImport','finish','wMarket'])await p.click('#'+id);
+    for(const id of ['next','confirmImport','finish'])await p.click('#'+id);
+    // Only the explicit paste event reads an item. Isolate the clipboard and never hit Trade.
+    const paste=text=>p.locator('#mkPaste').evaluate((field,value)=>{
+      const data=new DataTransfer();data.setData('text/plain',value);
+      field.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+    },text);
+    const copy=require('./market-copy.cjs');
+    const widths=[320,360,390,768,1024,1366,1440];
+    async function fits(ids){
+      const sizes=await p.evaluate(list=>list.flatMap(id=>{
+        const el=document.getElementById(id);
+        return el&&el.clientWidth>0&&el.scrollWidth-el.clientWidth<=1?[]:[[id,el?.clientWidth,el?.scrollWidth]];
+      }),ids);
+      assert.deepEqual(sizes,[],JSON.stringify({width:p.viewportSize().width,sizes}));
+    }
+    for(const width of widths){
+      await p.setViewportSize({width,height:900});
+      await fits(['tabs','content','wTree','iGearColumn']);
+    }
+    await p.click('[data-tab="Laboratório"]');
+    await p.waitForSelector('#battleEntry');
+    assert.ok(await p.isVisible('#autoBattleEntry')&&await p.isVisible('#phaseEntry'));
+    assert.ok(!await p.isVisible('#scanHistory'));
+    await p.click('.lab-primary summary');assert.ok(await p.isVisible('#scanHistory'));
+    await p.click('[data-tab="Equipamentos"]');
+    await p.click('[data-item="0"]');await p.click('#iItemTrade');
+    await p.waitForSelector('#mkPaste');assert.equal(await p.inputValue('#mkMode'),'copy');
+    assert.ok(await p.isDisabled('#mkSearch'));
+    await paste('https://www.pathofexile.com/trade2/search/poe2/Test/123');
+    assert.match(await p.innerText('#mkFeedback'),/Copiar item/);
+    await paste(copy.ring);await paste(copy.ring);
+    assert.equal(await p.inputValue('#mkSlot'),'Ring 1');
+    assert.equal(await p.locator('#mkCopies [data-choose]').count(),1);
+    assert.match(await p.innerText('#mkFeedback'),/já está/);
+    await paste(copy.ring.replace('Dawn Band','Second Ring')+'\nRarity: Rare\nPartial');
+    assert.equal(await p.locator('#mkCopies [data-choose]').count(),2);
+    assert.match(await p.innerText('#mkFeedback'),/Item 2/);
+    assert.match(await p.innerText('#mkCopies'),/1,5 divine/);
+    for(const width of widths){
+      await p.setViewportSize({width,height:850});
+      await fits(['modal','mkApp','mkForm','mkCopies','mkBuild']);
+    }
+    await p.locator('#mkPaste').press('Control+Enter');
+    await p.waitForSelector('#mkResults article:nth-of-type(2)',{timeout:42000});
+    assert.match(await p.innerText('#mkStatus'),/2 itens comparados/);
+    assert.match(await p.innerText('#mkResults'),/DPS combinado/);
+    await p.click('#mkBack');await p.click('[data-remove="1"]');
+    assert.equal(await p.locator('#mkResults article').count(),0);
+    await paste(copy.staff);
+    assert.equal(await p.inputValue('#mkCategory'),'weapon.warstaff');
+    assert.equal(await p.inputValue('#mkSlot'),'Weapon 1');
+    assert.match(await p.innerText('#mkMatch'),/1 de 2/);
+    await p.click('[data-choose="0"]');await p.selectOption('#mkSlot','Ring 2');
+    await paste(copy.ring.replace('Dawn Band','Second Ring'));
+    assert.equal(await p.inputValue('#mkSlot'),'Ring 2');
+    await p.keyboard.press('Escape');await p.waitForSelector('dialog',{state:'hidden'});
+    await p.click('#wMarket');await p.waitForSelector('#mkPaste');
+    assert.equal(await p.locator('#mkCopies [data-choose]').count(),3);
+    await p.click('#mkClear');
+    assert.ok(await p.isDisabled('#mkSearch'));
+    await p.click('[data-source="guided"]');
+    assert.equal(await p.inputValue('#mkMode'),'guided');
+    await p.click('[data-source="copy"]');await p.selectOption('#mkMode','unique');
+    console.log('Clipboard workflow passed: 7 widths, equipment lookup, duplicate, groups, native result, keyboard, remove and clear');
     await p.selectOption('#mkSlot','Ring 1');
     assert.equal(await p.inputValue('#mkGroup'),'1');
     assert.equal(await p.inputValue('#mkLeague'),league);

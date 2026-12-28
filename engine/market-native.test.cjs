@@ -61,6 +61,20 @@ async function main(){
   }
   assert.equal(results[2].inactiveBonded.length,2);
   assert.equal(results[2].sanctified,true);
+  const copied=require('./market-copy.cjs');
+  const mixed=parse(copied.staff);
+  const actual=await run({...options,xml:equipped,market:{slot:'Weapon 1',audit:true,items:[mixed.raw]}});
+  const tested=actual.market.candidates[0];
+  console.log('Idol + Perfect Storm',JSON.stringify({error:tested.error,lines:tested.lines,unsupported:tested.unsupported,issues:tested.issues,
+    inactive:tested.inactiveBonded,level:tested.output?.SkillLevel,fire:tested.output?.FireResist,original:actual.market.baseline.FireResist}));
+  assert.equal(tested.baseName,'Dreaming Quarterstaff',tested.error);
+  assert.ok(tested.output.CombinedDPS>0);
+  assert.equal(tested.output.SkillLevel,actual.market.baseline.SkillLevel+5);
+  assert.equal(tested.lines.rune,6);
+  assert.equal(tested.lines.explicit,6);
+  assert.equal(tested.inactiveBonded.length,3);
+  assert.equal(tested.output.FireResist,actual.market.baseline.FireResist-20);
+  assert.deepEqual(core.inspect({...mixed,base:tested.baseName},tested,actual.market),[]);
   const weapons=await run({...options,market:{slot:'Weapon 1',audit:true,models:[
     {name:'Pillar of the Caged God',baseType:'Long Quarterstaff'},
     {name:'Pillar of the Caged God',baseType:'Runeforged Long Quarterstaff'},

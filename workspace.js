@@ -6,7 +6,7 @@
  const CI=[59538,47976,14446,61403,56349];
  const FALLBACK={41372:'Energy Shield / Mana Regeneration',6715:'Energy Shield / Mana Regeneration',116:'Insightfulness',29408:'Mana Cost Efficiency',31888:'Mana Cost Efficiency',3215:'Melding'};
  const color={allocated:'#C7A45C',route:'#8BB8D2',future:'#B5A4DF',normal:'#74777b',edge:'#303238'};
- let routeChoice='endgame', treePromise, treeData, graphInstance, dockDraft={slot:'Body Armour',url:'',text:'',price:'',currency:'divine',group:''},dockState=null,dockResult=null,dockError='',dockBusy=false;
+ let routeChoice='endgame', treePromise, treeData, graphInstance;
  const plan=()=>ROUTES[routeChoice];
  const selectedBuild=()=>state[selected]||null;
  const planCompatible=b=>b?.character?.className==='Monk'&&b?.passives?.attributes?.treeVersion==='1_0';
@@ -126,10 +126,10 @@
  }
  function itemDetail(item,slot,spec,build){
   const label=slots.find(s=>s[0]===slot)?.[1]||slot,art=artFor(item,spec),name=spec?.name|| (item?itemName(item):'Sem equipamento');
-  showModal(name,label+(spec?' · alvo planejado':' · equipamento importado'),(item&&!spec?'':'<div class="i-item-detail">'+itemImg(art,name,slots.find(s=>s[0]===slot)?.[3]||'◇')+'<div><h3>'+esc(name)+'</h3><small>'+esc(art?art.kind+' · '+art.name:'Arte não identificada; sem imagem fictícia')+'</small></div></div>')+(spec?'<ul class="i-target-mods">'+spec.mods.map(m=>'<li>'+esc(m)+'</li>').join('')+'</ul><p class="muted">Objetivo de compra, não anúncio nem item calculado.</p>':item?equipmentSheet(item,art,slot):'<p class="muted">Não há item nesse slot.</p>')+(shopRows(build).some(r=>r[0]===slot)?'<div class="gear-inspector-actions"><button id="iItemTrade" class="primary wide">Buscar / comparar no Trade</button>'+(slot==='Body Armour'&&spec?'<button id="iItemPreset">Filtros até 3 Divines</button>':'')+'</div>':''));
+  showModal(name,label+(spec?' · alvo planejado':' · equipamento importado'),(item&&!spec?'':'<div class="i-item-detail">'+itemImg(art,name,slots.find(s=>s[0]===slot)?.[3]||'◇')+'<div><h3>'+esc(name)+'</h3><small>'+esc(art?art.kind+' · '+art.name:'Arte não identificada; sem imagem fictícia')+'</small></div></div>')+(spec?'<ul class="i-target-mods">'+spec.mods.map(m=>'<li>'+esc(m)+'</li>').join('')+'</ul><p class="muted">Objetivo de compra, não anúncio nem item calculado.</p>':item?equipmentSheet(item,art,slot):'<p class="muted">Não há item nesse slot.</p>')+(shopRows(build).some(r=>r[0]===slot)?'<div class="gear-inspector-actions"><button id="iItemTrade" class="primary wide">Comparar no Mercado</button>'+(slot==='Body Armour'&&spec?'<button id="iItemPreset">Filtros até 3 Divines</button>':'')+'</div>':''));
   bindArt($('modalBody'));
-  if($('iItemTrade'))$('iItemTrade').onclick=()=>{if(shopEligible(build)){openExileMarket(slot);return}closeModal();dockDraft.slot=slot;dockResult=null;dockError='';dockRender(selectedBuild());$('wTrade').scrollIntoView({behavior:'smooth',block:'start'})};
-  if($('iItemPreset'))$('iItemPreset').onclick=async()=>{try{dockDraft.slot=slot;dockDraft.currency='divine';dockDraft.url=await preset(5,build);dockResult=null;dockError='';closeModal();dockRender(selectedBuild());$('wTrade').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){fail(e.message)}};
+  if($('iItemTrade'))$('iItemTrade').onclick=()=>openExileMarket(slot);
+  if($('iItemPreset'))$('iItemPreset').onclick=()=>openPreset(3,build);
  }
  function dollData(b,goal=false){
   const other=goal&&state.goal&&state.goal!==b?state.goal:null,source=other||b,planned=goal&&!other&&planCompatible(b),d=[];
@@ -138,24 +138,24 @@
  function dollHtml(b,goal){const data=dollData(b,goal),different=data.some(d=>d.spec),other=data.some(d=>d.other),chest=data.find(d=>d.slot==='Body Armour'),m=splitItem(chest?.item).find(s=>/^Energy Shield:/i.test(s));
   return '<section class="panel i-gear-panel"><div class="i-panel-heading"><div><h2>'+ (goal?'Equipamentos pretendidos':'Equipamentos atuais')+'</h2><small>'+ (goal?(other?'Versão Objetivo importada':different?'Metas de compra · não cotadas':'Sem objetivo importado'):'Conjunto '+esc(names[selected].toLowerCase()))+'</small></div><span class="tag">'+(goal?'ALVO':esc(names[selected].toUpperCase()))+'</span></div><div class="i-doll'+(data.some(d=>d.key==='weapon2'||d.key==='charm3')?' extended':'')+'">'+data.map(d=>{const art=artFor(d.item,d.spec),name=d.spec?.name||(d.item?itemName(d.item):'Vazio'),rarity=splitItem(d.item)[0]?.replace(/^Rarity: /,'').toLowerCase();return '<button class="i-slot '+esc(rarity||'')+(d.spec?' targeted':!d.item?' unfilled':'')+'" data-i-gear="'+esc(d.slot)+'" data-i-goal="'+(goal?1:0)+'" data-key="'+d.key+'" title="'+esc(d.label+' · '+name+(art?' · '+art.kind:' · arte não identificada'))+'" aria-label="'+esc(d.label+' · '+name)+'">'+itemImg(art,name,d.glyph)+'<span class="i-slot-label">'+esc(d.label)+'</span></button>'}).join('')+'</div><div class="i-gear-caption"><span>'+esc(chest?.spec?.name|| (chest?.item?itemName(chest.item):'Peitoral não equipado'))+'</span><b>'+esc(chest?.spec?'800+ ES · ideal':m?m.replace('Energy Shield: ','')+' ES':'—')+'</b></div>'+(goal?'<button class="wide primary i-compare-chest" id="iChestCompare">Comparar peitoral</button>':'')+'</section>';
  }
- function gearColumn(b){return '<aside class="i-gear-column" id="iGearColumn">'+dollHtml(b,false)+dollHtml(b,true)+'<small class="i-art-credit">Artes do jogo: Grinding Gear Games · catálogo <a href="https://github.com/pobredux/poe-art" target="_blank" rel="noopener noreferrer">poe-art</a> · fallback PoE2DB. Símbolo = arte não identificada.</small></aside>'}
- function bindDolls(b){const root=$('iGearColumn');if(!root)return;root.querySelectorAll('[data-i-gear]').forEach(el=>el.onclick=()=>{const d=dollData(b,el.dataset.iGoal==='1').find(x=>x.slot===el.dataset.iGear);if(d)itemDetail(d.item,d.slot,d.spec,b)});bindArt(root);$('iChestCompare').onclick=()=>{captureDock();dockDraft.slot='Body Armour';dockError='';dockResult=null;dockRender(b);$('wTrade').scrollIntoView({behavior:'smooth',block:'start'});$('wTradeText')?.focus({preventScroll:true})}}
+ function gearColumn(b){return '<aside class="i-gear-column" id="iGearColumn">'+dollHtml(b,false)+((state.goal!==b&&(state.goal||planCompatible(b)))?dollHtml(b,true):'')+'<small class="i-art-credit">Artes do jogo: Grinding Gear Games · catálogo <a href="https://github.com/pobredux/poe-art" target="_blank" rel="noopener noreferrer">poe-art</a> · fallback PoE2DB. Símbolo = arte não identificada.</small></aside>'}
+ function bindDolls(b){const root=$('iGearColumn');if(!root)return;root.querySelectorAll('[data-i-gear]').forEach(el=>el.onclick=()=>{const d=dollData(b,el.dataset.iGoal==='1').find(x=>x.slot===el.dataset.iGear);if(d)itemDetail(d.item,d.slot,d.spec,b)});bindArt(root);if($('iChestCompare'))$('iChestCompare').onclick=()=>openExileMarket('Body Armour')}
  function renderItemRows(b){if(!b)return;for(const el of document.querySelectorAll('[data-item]')){const item=b.equipment[Number(el.dataset.item)];if(!item)continue;const art=artFor(item),glyph=slots.find(s=>s[0]===item.slot)?.[3]||'◇',icon=el.querySelector('.itemicon');if(icon)icon.innerHTML=itemImg(art,itemName(item),glyph);el.onclick=()=>{itemDetail(item,item.slot,null,b);if(selected!=='actual'){const btn=document.createElement('button');btn.className='wide';btn.textContent='Testar substituição';btn.onclick=()=>editModal(item.slot);$('modalBody').append(btn)}}}bindArt($('content'))}
  function metricCards(b){const group=calcGroups(b).find(g=>g.id===+b.character?.mainSocketGroup),regen=stat(b,'ManaRegenRecovery'),cost=stat(b,'ManaPerSecondCost'),sp=stat(b,'SpiritUnreserved'),total=stat(b,'Spirit');const m=(label,val,caption,symbol)=>'<div class="i-stat"><span class="i-stat-icon" aria-hidden="true">'+symbol+'</span><div><small>'+esc(label)+'</small><strong>'+esc(fmt(val))+'</strong><small>'+esc(caption)+'</small></div></div>';return '<div class="i-stats">'+m((group?.name||'Habilidade principal')+' · DPS',stat(b,'TotalDPS'),'PoB2 · configuração importada','✦')+m('Energy Shield',stat(b,'EnergyShield'),'Vida: '+fmt(stat(b,'Life')),'◈')+m('Mana',stat(b,'Mana'),num(cost)&&num(regen)?fmt(regen-cost)+'/s · só regen.':'Consulte o motor para sustain','◉')+'<div class="i-stat i-resists"><div><small>Resistências elementais</small><div class="i-resist-values">'+[['FireResist','Fogo','fire'],['ColdResist','Gelo','cold'],['LightningResist','Raio','lightning']].map(([k,l,c])=>'<span class="'+c+'" title="'+l+'">'+esc(fmt(stat(b,k)))+(stat(b,k)==null?'':'%')+'</span>').join('')+'</div><small>Objetivo · 75% cada</small></div></div>'+m('Spirit livre',sp,total==null?'Snapshot do PoB2':fmt(total)+' total'+(sp==null?'':' · '+fmt(total-sp)+' reservado'),'✧')+'</div>'}
- function goalsHtml(b){const vals=[['EnergyShield','Energy Shield',4000],['FireResist','Fogo',75],['ColdResist','Gelo',75],['LightningResist','Raio',75]];return '<section class="panel i-goals"><h2>Metas para o endgame</h2><div class="i-goal-grid">'+vals.map(([k,l,max])=>{let v=stat(b,k);return '<div><div class="row space"><small>'+l+'</small><b>'+esc(fmt(v))+' / '+fmt(max)+(k.endsWith('Resist')?'%':'')+'</b></div><div class="i-bar"><i style="width:'+Math.max(0,Math.min(100,(v||0)/max*100))+'%"></i></div></div>'}).join('')+'</div></section><section class="panel i-combat"><h2>Combate & mana</h2><div class="row"><button id="iCombat" class="primary">Simular contra chefe</button><button id="iScenario">Simulação combinada</button><button id="iOptimize">Otimizar passivas</button></div><small>Resultados reais dependem do cenário e da versão importada. Nenhuma meta representa um DPS calculado.</small></section>'}
+ function goalsHtml(b){const vals=[['EnergyShield','Energy Shield',4000],['FireResist','Fogo',75],['ColdResist','Gelo',75],['LightningResist','Raio',75]];return '<section class="panel i-goals"><h2>Metas para o endgame</h2><div class="i-goal-grid">'+vals.map(([k,l,max])=>{let v=stat(b,k);return '<div><div class="row space"><small>'+l+'</small><b>'+esc(fmt(v))+' / '+fmt(max)+(k.endsWith('Resist')?'%':'')+'</b></div><div class="i-bar"><i style="width:'+Math.max(0,Math.min(100,(v||0)/max*100))+'%"></i></div></div>'}).join('')+'</div></section><section class="panel i-combat"><h2>Combate e simulação</h2><div class="row"><button id="iCombat">Calcular habilidade</button><button id="iArena">Ver todas as arenas</button></div></section>'}
  function routeOutput(s){if(!s)return '<p class="muted">Calcule o ganho desta rota com o motor PoB2.</p>';const a=s.baseline,z=s.after;if(!a||!z)return '<p class="notice">Resposta sem comparação válida.</p>';const expected=plan().filter(id=>!idsOf(selectedBuild()).has(id)),actual=(s.passive?.added||[]).map(n=>n.id),same=expected.length===actual.length&&expected.every(id=>actual.includes(id));return '<div class="i-route-delta">'+[['EnergyShield','Energy Shield'],['ManaRegenRecovery','Regen. de mana/s'],['ManaPerSecondCost','Custo de mana/s'],['TotalDPS','DPS da habilidade']].map(([k,l])=>'<div><span>'+l+'</span><b>'+fmtDelta(num(a[k])&&num(z[k])?z[k]-a[k]:null)+'</b></div>').join('')+'</div><small>'+esc(s.passive?.netPoints!=null?s.passive.netPoints+' pontos · PoB2 nativo':'Resultado do PoB2 · mesma configuração')+'</small>'+(same?'':'<p class="notice">O caminho nativo calculado difere do destaque. Confira os nós efetivamente alocados.</p>')+'<details><summary>Nós calculados e alertas</summary><ul>'+((s.passive?.added||[]).map(n=>'<li>'+esc(n.name)+' · #'+esc(n.id)+'</li>').join('')||'<li>Nenhum ponto novo.</li>')+'</ul>'+((s.warnings||[]).map(w=>'<p class="muted">'+esc(w)+'</p>').join(''))+'</details>'}
  function updateRouteResult(){const el=$('wRouteResult');if(!el)return;el.innerHTML=(routeNotice?'<p class="notice">'+esc(routeNotice)+'</p>':'')+routeOutput(routeResult);const button=$('wRouteCalc');if(button){button.disabled=routeBusy||!shopEligible(selectedBuild())||!planCompatible(selectedBuild());button.textContent=routeBusy?'Calculando…':'Simular rota no PoB2'}}
  async function calculateRoute(b){if(routeBusy||!shopEligible(b)||!planCompatible(b))return;const chosen=routeChoice,group=(calcGroups(b).find(g=>g.id===+b.character?.mainSocketGroup)||calcGroups(b)[0])?.id;if(!group)return;routeBusy=true;routeResult=null;routeNotice='';updateRouteResult();try{const hash=await hashXML(b.originalXML),res=await fetch('/api/calculate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({xml:b.originalXML,group,overrides:{},scenario:{equipment:[],gems:[],...(chosen==='endgame'?{characterLevel:80}:{}),passive:chosen==='endgame'?{mode:'evaluate',budget:13,routeAttribute:'Intelligence',targets:[27176,3215,59799,30634,27686,56349]}:{mode:'evaluate',budget:5,targets:chosen==='mana'?[116,29408,31888]:[116,29408,3215]}},detail:'compact'}),signal:AbortSignal.timeout(55000)}),j=await res.json();if(!res.ok)throw Error(j.error||'Falha no motor');if(j.engine?.commit!==CALC_COMMIT||j.buildHash!==hash||j.mainGroup!==group||!j.scenario?.after)throw Error('Resposta incompatível com a build');if(b===selectedBuild()&&routeChoice===chosen)routeResult=j.scenario}catch(e){if(b===selectedBuild()&&routeChoice===chosen)routeNotice=e.name==='TimeoutError'?'Tempo excedido. Tente novamente.':e.message}finally{routeBusy=false;updateRouteResult()}}
  function routeHtml(b){
   const allowed=planCompatible(b);
   return '<div class="w-route-grid"><button style="grid-column:1/-1" data-wroute="endgame" class="'+(routeChoice==='endgame'?'chosen':'')+'"><b>Froststorm · 67 → 80</b><br><small>The Power Within · ES · proteção contra atordoamento · recarga</small></button><button data-wroute="mana" class="'+(routeChoice==='mana'?'chosen':'')+'"><b>Mana estável</b><br><small>Insightfulness + eficiência</small></button><button data-wroute="shield" class="'+(routeChoice==='shield'?'chosen':'')+'"><b>Mais ES</b><br><small>Insightfulness + Melding</small></button></div>'+
-   '<p class="muted">Plano do Monge/Invoker. '+(allowed?'Nós já alocados ficam marcados; os pontos restantes são conferidos pelo mapa.':'Importe uma build de Monge na versão 1_0 para conferir o caminho.')+'</p>'+
+   '<p class="muted">'+(allowed?'Os nós já alocados ficam marcados no mapa.':'Importe uma build de Monge na versão 1_0 para conferir o caminho.')+'</p>'+
    '<div id="wRouteNodes" class="w-node-list"></div><p id="wRouteStatus" class="muted" role="status"></p><h3>Resultado da rota</h3><div id="wRouteResult" aria-live="polite"></div><div class="i-route-attrs">'+[['Str','FOR'],['Dex','DES'],['Int','INT']].map(([k,l])=>'<div><small>'+l+'</small><b>'+esc(fmt(stat(b,k)))+'</b></div>').join('')+'</div><button class="primary wide" id="wRouteCalc">Simular rota no PoB2</button>'+
    '<details><summary>Próximo objetivo: Chaos Inoculation</summary><p>Último ponto da rota 80. Ative somente após garantir ES suficiente (meta conservadora: 4.000–4.500), resistências elementais de 75% e proteção contra outros tipos de dano. CI deixa 1 de vida e concede imunidade a caos e sangramento.</p><button id="wCi" class="w-compact">Mostrar objetivo no mapa</button></details>';
  }
  function treeHtml(b){
-  return '<section class="panel w-tree" id="wTree"><div class="w-tree-header"><h2>Árvore de passivas</h2><button id="wCombined" class="primary w-compact">Simulação combinada</button><button id="wOptimize" class="w-compact">Simular passivas</button><a class="w-mobile-trade shop-link" href="#wTrade">Trade ↓</a></div>'+
-   '<p class="muted">Mapa completo do PoB2. Clique num nó para ver seus efeitos; use o zoom e arraste para navegar. O mapa não altera a build.</p>'+
+  return '<section class="panel w-tree" id="wTree"><div class="w-tree-header"><h2>Árvore de passivas</h2><button id="wCombined" class="primary w-compact">Simulação combinada</button><button id="wOptimize" class="w-compact">Otimizar passivas</button></div>'+
+   ''+
    '<div class="w-tree-tools"><button id="wFull">Visão completa</button><button id="wFocus">Minha árvore</button><button id="wRouteFocus">Ver rota</button><button id="wZoomIn" aria-label="Aproximar">＋</button><button id="wZoomOut" aria-label="Afastar">−</button><button id="wPan" aria-pressed="false">Mover no toque</button><button id="wExpand" aria-label="Expandir árvore">⛶</button><input id="wSearch" type="search" placeholder="Buscar passiva / ID" aria-label="Buscar passiva" style="max-width:220px"><button id="wSearchGo">Buscar</button></div>'+
    '<div class="w-legend"><span><i style="background:'+color.allocated+'"></i>Alocado</span><span><i style="background:'+color.route+'"></i>Rota selecionada</span><span><i style="background:'+color.future+'"></i>Caminho até CI</span><span><i style="background:'+color.normal+'"></i>Disponível</span></div>'+
    '<div class="w-canvas-wrap"><canvas class="w-tree-canvas" id="wCanvas" aria-label="Mapa da árvore de passivas"></canvas></div><div class="w-node-detail" id="wNodeDetail" role="status">Carregando catálogo de passivas…</div>'+
@@ -253,7 +253,7 @@
   function refreshRoute(){
    const route=plan();const steps=compatible?validateRoute(data,allocated,route):[];
    $('wRouteNodes').innerHTML=route.map((id,i)=>{const step=steps[i];return '<button data-wnode="'+id+'" class="'+(step?.done?'done':'')+'">'+(step?.done?'✓ ':(routeChoice==='endgame'?'Nv. '+(68+i):i+1)+' · ')+esc(routeChoice==='endgame'&&CI.slice(0,4).includes(id)?'+5 Inteligência':nodeName(id))+'<small>'+esc((data.byId.get(id)?.stats||[]).join(' · '))+(id===56349?' · Só com 4.000+ ES, recarga confiável e 75% nas três resistências elementais. Caso contrário, guarde o ponto.':id===3215?' · Confira o consumo de mana antes de alocar.':'')+(step&&!step.connected?' · sem conexão':'')+'</small></button>'}).join('');
-   routeStatus.textContent=!compatible?'Importe uma árvore compatível para validar a rota.':steps.some(s=>!s.connected)?'A rota não está totalmente conectada à build importada. Abra Simular passivas para recalcular antes de gastar pontos.':steps.filter(s=>!s.done).length+' novos pontos conectados à alocação importada.';
+   routeStatus.textContent=!compatible?'Importe uma árvore compatível para validar a rota.':steps.some(s=>!s.connected)?'A rota não está totalmente conectada à build importada. Abra Otimizar passivas para recalcular antes de gastar pontos.':steps.filter(s=>!s.done).length+' novos pontos conectados à alocação importada.';
    document.querySelectorAll('[data-wnode]').forEach(el=>el.onclick=()=>{const id=+el.dataset.wnode;fit(all.filter(n=>n.id===id||data.byId.get(id)?.links.includes(n.id)));display(id)});
    draw();
   }
@@ -278,11 +278,11 @@
  }
  function targetsHtml(b){
   const c=b?.equipment?.find(i=>i.slot==='Body Armour');
-  return '<section class="panel" id="wTargets"><div class="row space"><h2>Próxima compra: peitoral</h2><span class="tag">Vile Robe · nível 65</span></div>'+
+  return '<details class="panel" id="wTargets"><summary>Filtros de peitoral · Vile Robe</summary>'+
    (c?'<p class="muted">Equipado: '+esc(itemName(c))+' · ES total da build: '+currentStat(b,'EnergyShield')+'</p>':'')+
    '<div class="w-target-grid"><article><h3>Transição · até 1 Divine</h3><ul><li>450–650 Energy Shield local</li><li>25–35 Intelligence, conforme requisitos</li><li>Resistências de fogo, gelo e raio</li><li>Spirit suficiente para manter as reservas</li></ul><button class="wide" data-wpreset="1">Buscar filtros</button></article>'+
-   '<article><h3>Durável · até 3 Divines</h3><ul><li>800+ Energy Shield local (ideal 850–950+)</li><li>Priorize fogo e gelo, 30% de cada</li><li>Verificar nível exigido após afixos</li><li>Confirmar reservas e atributos no PoB2</li></ul><button class="wide primary" data-wpreset="5">Buscar filtros</button></article></div>'+
-   '<p class="muted">Meta: 75% em cada resistência elemental após penalidades; 4.000–4.500 ES antes de Chaos Inoculation. Vile Robe exige 121 INT. Ao tirar o Rage Wrap, a build de nível 67 cai de 109 para 89 INT. Confira os requisitos sem o peitoral antes da compra. Preço e disponibilidade precisam ser conferidos no Trade; não são cotações ao vivo. Se o equipamento novo substituir Spirit, confirme a configuração de ascendência.</p></section>';
+   '<article><h3>Durável · até 3 Divines</h3><ul><li>800+ Energy Shield local (ideal 850–950+)</li><li>Priorize fogo e gelo, 30% de cada</li><li>Verificar nível exigido após afixos</li><li>Confirmar reservas e atributos no PoB2</li></ul><button class="wide primary" data-wpreset="3">Buscar filtros</button></article></div>'+
+   '<small>Confira os requisitos, resistências e reservas após a troca no Mercado.</small></details>';
  }
  function preset(cap,b){
   // Keep price and level explicit; never imply that the search contains a listing.
@@ -290,7 +290,14 @@
   const q={status:{option:'available'},filters:{type_filters:{filters:{category:{option:'armour.chest'},rarity:{option:'rare'}}},req_filters:{filters:{lvl:{max:lev}}},equipment_filters:{filters:{es:{min:cap===1?450:750}}},trade_filters:{filters:{price:{option:'divine',max:cap}}}},stats:[{type:'and',filters:[{id:'explicit.stat_328541901',value:{min:cap===1?25:30}}]}]};
   return shopUrl('Conquerors of Wraeclast',q);
  }
- function captureDock(){if(!$('wTradeSlot'))return;for(const [key,id] of Object.entries({slot:'wTradeSlot',url:'wTradeUrl',text:'wTradeText',price:'wTradePrice',currency:'wTradeCurrency',group:'wTradeGroup'}))if($(id))dockDraft[key]=$(id).value}
+ async function openPreset(cap,b){
+  try{
+   const url=await preset(cap,b);
+   if(b!==selectedBuild())return;
+   showModal('Peitoral até '+cap+' Div','Filtro para o Trade','<a class="shop-link" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">Abrir pesquisa no Trade ↗</a><button id="compareChest" class="wide primary">Comparar item copiado</button>');
+   $('compareChest').onclick=()=>openExileMarket('Body Armour');
+  }catch(e){showModal('Peitoral','Mercado','<p>'+esc(e.message)+'</p>')}
+ }
  function marketComparison(r,c,current){
   if(c.error)return '<p class="notice">'+esc(c.error)+'</p>';
   const a=r.market.baseline,o=c.output,x=r.items?.[c.index-1]||{},warnings=[...(x.warnings||[]),...shopWarnings(r,c)];
@@ -326,100 +333,79 @@
    (c.unsupported?.length?'<details class="trade-alerts"><summary>Modificadores sinalizados pelo motor</summary><pre>'+esc(c.unsupported.map(v=>typeof v==='string'?v:JSON.stringify(v)).join('\n'))+'</pre></details>':'')+
    (x.text?'<details class="trade-details"><summary>Anúncio original</summary><pre>'+esc(x.text)+'</pre></details>':'')+(x.normalized?'<details class="trade-details"><summary>Texto interpretado pelo PoB2</summary><pre>'+esc(x.normalized)+'</pre></details>':'')+'</div>';
  }
- function resultHtml(r){if(!r)return '';return marketComparison(r,r.market.candidates[0],selectedBuild()?.equipment?.find(i=>i.slot===r.market.slot))}
- function dockRender(b){
-  const el=$('wTrade');if(!el)return;
-  const current=b?.equipment?.find(i=>i.slot===dockDraft.slot),rows=shopRows(b);
-  if(!rows.some(r=>r[0]===dockDraft.slot))dockDraft.slot='Body Armour';
-  const groups=b?.skills?calcGroups(b):[];if(!groups.some(g=>String(g.id)===String(dockDraft.group)))dockDraft.group=String(groups.find(g=>g.id===+b?.character?.mainSocketGroup)?.id||groups[0]?.id||'');
-  el.innerHTML='<div class="panel trade-dock-panel"><div class="row space"><h2>Trade rápido</h2><button id="wAdvanced" class="quiet w-compact">Avançado</button></div>'+
-   (shopEligible(b)?'<button type="button" class="wide" id="wMarket">Pesquisar no mercado</button>':'')+
-   '<label>Equipamento<select id="wTradeSlot">'+shopOptions(rows.map(x=>x.slice(0,2)),dockDraft.slot)+'</select></label>'+
-   (current?'<div class="trade-equipped">'+itemImg(artFor(current),itemName(current),slots.find(s=>s[0]===dockDraft.slot)?.[3]||'◇')+'<div><small>Equipado</small><b>'+esc(itemName(current))+'</b></div></div>':'')+
-   (groups.length?'<label>Habilidade para comparar<select id="wTradeGroup">'+shopOptions(groups.map(g=>[String(g.id),g.name]),dockDraft.group)+'</select></label><small>O grupo principal importado do PoB2 é selecionado por padrão; você pode trocar para outra habilidade da build.</small>':'')+
-   '<label>Link oficial<input id="wTradeUrl" type="url" placeholder="https://www.pathofexile.com/trade2/…" value="'+esc(dockDraft.url)+'"></label><div class="trade-field-actions"><button type="button" id="wPasteUrl">Colar link</button><button type="button" id="wClearUrl">Limpar link</button></div><button id="wOpenLink" class="w-compact">Abrir pesquisa ↗</button>'+
-   '<label>Item copiado do Trade ou Overlay<textarea id="wTradeText" rows="4" placeholder="Cole o anúncio em português ou inglês">'+esc(dockDraft.text)+'</textarea></label><div class="trade-field-actions"><button type="button" id="wPasteText">Colar item</button><button type="button" id="wClearText">Limpar item</button></div>'+
-   '<div class="row"><label style="flex:1">Preço (opcional)<input id="wTradePrice" type="number" min="0.01" step="any" value="'+esc(dockDraft.price)+'"></label><label style="flex:1">Moeda<select id="wTradeCurrency">'+shopOptions(Object.entries(SHOP_CURRENCY),dockDraft.currency)+'</select></label></div>'+
-   '<button id="wCompare" class="primary wide" '+(!shopEligible(b)||dockBusy?'disabled':'')+'>'+(dockBusy?'Calculando…':'Comparar com equipado')+'</button>'+
-   '<button id="wBatchOffers" class="wide" '+(!shopEligible(b)||dockBusy?'disabled':'')+'>Importar lista e classificar ofertas</button>'+
-   (!shopEligible(b)?'<small>Importe um snapshot PoB2 com XML original para calcular.</small>':'')+
-   '<p class="muted" style="margin:0"><small>Cole o anúncio completo, inclusive preço. O Lab aceita bases e modificadores PT-BR reconhecidos; conversões estimadas exibem alertas. Não acessamos automaticamente anúncios, sessão ou cookies do jogo.</small></p><div id="wDockOutput" aria-live="polite">'+(dockError?'<p class="notice">'+esc(dockError)+'</p>':'')+resultHtml(dockResult)+'</div></div>';
-  bindArt(el);
-  if(!artCatalog&&!artPromise)getArt().then(d=>{if(d&&selectedBuild()===b&&!dockBusy&&el.isConnected){captureDock();dockRender(b)}});
-  $('wTradeSlot').onchange=()=>{captureDock();dockResult=null;dockError='';dockRender(b)};
-  if($('wTradeGroup'))$('wTradeGroup').onchange=()=>{captureDock();dockResult=null;dockError='';dockRender(b)};
-  const resetOutput=()=>{dockResult=null;dockError='';$('wDockOutput').innerHTML=''};
-  const setNotice=message=>{$('wDockOutput').innerHTML='<p class="notice">'+esc(message)+'</p>'};
-  const importText=()=>{if(!$('wTradeText').value.trim())return;try{const p=shopOfferFromText($('wTradeText').value);if(p.price){$('wTradePrice').value=p.price;$('wTradeCurrency').value=p.currency;}if(p.url)$('wTradeUrl').value=p.url;captureDock();if(p.warnings?.length)setNotice(p.warnings[0])}catch(e){setNotice(e.message)}};
-  for(const id of ['wTradeUrl','wTradeText','wTradePrice','wTradeCurrency'])$(id).oninput=()=>{if(id==='wTradeText')$('wTradePrice').value='';captureDock();resetOutput()};
-  $('wTradeText').onchange=importText;
-  const clearField=id=>{const field=$(id);field.value='';if(id==='wTradeText')$('wTradePrice').value='';captureDock();resetOutput();field.focus()};
-  async function pasteField(id){
-   const field=$(id);try{
-    if(!navigator.clipboard?.readText)throw Error('Clipboard unavailable');
-    let value=await navigator.clipboard.readText();
-    if(!field.isConnected)return;
-    if(!value.trim()){setNotice('Área de transferência vazia. Copie o link ou o anúncio primeiro.');return}
-    if(id==='wTradeUrl'){
-     const link=value.split(/\r?\n/).map(s=>s.trim()).find(s=>/^https?:\/\//i.test(s));if(!link)throw Error('Link não encontrado');
-     try{value=shopOfficialLink(link);if(!value)throw Error()}catch{setNotice('Copie um link oficial de pesquisa do Trade.');return}
-    }
-    field.value=value.trim();if(id==='wTradeText')$('wTradePrice').value='';captureDock();resetOutput();if(id==='wTradeText')importText();
-   }catch(e){if(!field.isConnected)return;field.focus();setNotice(id==='wTradeUrl'&&e.message==='Link não encontrado'?'Copie um link oficial de pesquisa do Trade.':'O navegador não liberou a área de transferência. Toque e segure no campo e escolha Colar.')}
+ const compact=matchMedia('(max-width: 990px)');
+ function arrangeNav(){
+  const nav=$('tabs'),more=nav.querySelector('details'),menu=more.querySelector('.w-more');
+  const visible=compact.matches?['Visão geral','Gemas','Laboratório']:['Visão geral','Equipamentos','Gemas','Passivas','Laboratório'];
+  const buttons=[...nav.querySelectorAll('[data-tab]')];
+  for(const t of visible)nav.insertBefore(buttons.find(b=>b.dataset.tab===t),more);
+  for(const btn of buttons){
+   const t=btn.dataset.tab;
+   btn.textContent=t==='Laboratório'?'Combate e Lab':t;
+   if(t===tab)btn.setAttribute('aria-current','page');
+   if(!visible.includes(t))menu.append(btn);
   }
-  $('wPasteUrl').onclick=()=>pasteField('wTradeUrl');$('wClearUrl').onclick=()=>clearField('wTradeUrl');
-  $('wPasteText').onclick=()=>pasteField('wTradeText');$('wClearText').onclick=()=>clearField('wTradeText');
-  $('wOpenLink').onclick=()=>{try{captureDock();const url=shopOfficialLink(dockDraft.url);if(!url)throw Error('Cole um link de pesquisa do Trade.');window.open(url,'_blank','noopener,noreferrer')}catch(e){dockError=e.message;dockRender(b)}};
-  if($('wMarket'))$('wMarket').onclick=()=>{captureDock();openExileMarket(dockDraft.slot)};
-  $('wAdvanced').onclick=()=>{captureDock();shopModal(dockDraft.slot)};
-  $('wBatchOffers').onclick=()=>{captureDock();if(!shopEligible(b)||dockBusy)return;if(!shopDraft||shopDraft.build!==b)shopDraft=shopNew(b,dockDraft.slot);else if(shopDraft.slot!==dockDraft.slot)shopSlotChange(shopDraft,dockDraft.slot);shopDraft.currency=dockDraft.currency;shopDraft.target='inherit';if(dockDraft.group)shopDraft.group=+dockDraft.group;if(dockDraft.url){try{shopDraft.url=shopOfficialLink(dockDraft.url)}catch{}}shopOpenBatch()};
-  $('wCompare').onclick=async()=>{
-   if(dockBusy||!shopEligible(b))return;captureDock();dockError='';dockResult=null;
-   let timeout,ctl;
-   try{
-    const d=shopNew(b,dockDraft.slot);d.currency=dockDraft.currency;d.target='inherit';if(dockDraft.group)d.group=+dockDraft.group;
-    const parsed=shopOfferFromText(dockDraft.text);if(parsed.currency&&!dockDraft.price){dockDraft.currency=parsed.currency;d.currency=parsed.currency;dockDraft.price=parsed.price;}if(parsed.url)dockDraft.url=parsed.url;const items=shopBudgetCandidates([{text:dockDraft.text,price:dockDraft.price,url:dockDraft.url}],d).included;
-    dockBusy=true;dockRender(b);ctl=new AbortController();timeout=setTimeout(()=>ctl.abort(),55000);
-    const res=await fetch('/api/calculate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({xml:b.originalXML,group:+d.group,overrides:{},market:{slot:d.slot,items:items.map(x=>x.normalized)}}),signal:ctl.signal});
-    const r=await res.json();if(!res.ok)throw Error(r.error||'Falha do motor.');
-    if(r.engine?.commit!==CALC_COMMIT||r.buildHash!==await hashXML(b.originalXML)||r.mainGroup!==+d.group||r.market?.slot!==d.slot||r.market.candidates?.length!==1)throw Error('Resposta não corresponde à build original.');
-    if(selectedBuild()===b&&dockDraft.slot===d.slot&&(!dockDraft.group||+dockDraft.group===+d.group)&&dockDraft.text.trim()===items[0].text.trim())dockResult={...r,items,priceLimit:'',currency:d.currency};
-   }catch(e){if(selectedBuild()===b)dockError=e.name==='AbortError'?'Tempo de cálculo excedido. Tente novamente.':e.message}
-   finally{clearTimeout(timeout);dockBusy=false;dockRender(selectedBuild())}
-  };
+  const active=menu.querySelector('.active');
+  more.querySelector('summary').textContent=(active?active.textContent:'Mais')+' ▾';
+  more.classList.toggle('has-selection',!!active);
+  more.open=false;
  }
+ compact.addEventListener('change',arrangeNav);
+ document.addEventListener('click',e=>{
+  const menu=$('tabs').querySelector('details[open]');
+  if(menu&&!menu.contains(e.target))menu.open=false;
+ });
  function workspaceLayout(){
   const b=selectedBuild(),content=$('content');if(graphInstance){graphInstance.destroy();graphInstance=null}
-  if(!$('wTrade')){const shell=document.createElement('div');shell.className='workspace-shell';content.before(shell);shell.append(content);const aside=document.createElement('aside');aside.id='wTrade';aside.className='workspace-dock';shell.append(aside)}
-  if(dockState!==b){dockState=b;dockDraft.group='';dockResult=null;dockError=''}if(routeBuild!==b){routeBuild=b;routeResult=null;routeNotice=''}
+  if(!content.parentElement.classList.contains('workspace-shell')){
+   const shell=document.createElement('div');shell.className='workspace-shell';content.before(shell);shell.append(content);
+  }
+  if(routeBuild!==b){routeBuild=b;routeResult=null;routeNotice=''}
   const header=document.querySelector('header'),nav=$('tabs'),main=document.querySelector('main');header.classList.add('i-header');nav.classList.add('workspace-nav');if(nav.parentElement!==header)header.insertBefore(nav,$('settings'));
   const mark=header.querySelector('.brand-mark');mark.textContent='✦';header.querySelector('.brand b').innerHTML='EXILE<span>LAB</span>';header.querySelector('.brand small').textContent='IMPERIAL EDITION';
   const more=document.createElement('details'),summary=document.createElement('summary'),menu=document.createElement('div');summary.textContent='Mais ▾';menu.className='w-more';more.append(summary,menu);
-  for(const btn of [...nav.children]){const t=btn.dataset.tab;if(['Progressão','Passivas','Equipamentos'].includes(t)){if(t===tab)summary.textContent=t+' ▾';menu.append(btn)}else{btn.textContent=t==='Laboratório'?'Combate & Lab':t}}nav.append(more);
+  nav.append(more);arrangeNav();
+  if(!$('wMarket')){
+   const entry=document.createElement('button');entry.id='wMarket';entry.type='button';
+   entry.setAttribute('aria-haspopup','dialog');
+   entry.innerHTML='<span aria-hidden="true">◆</span> Mercado';
+   entry.onclick=()=>openExileMarket();
+   $('settings').before(entry);
+  }
+  for(const el of content.querySelectorAll('[data-select]'))el.setAttribute('aria-pressed',String(el.classList.contains('active')));
   main.classList.toggle('i-has-build',!!b);const hero=main.querySelector('.hero');if(!hero.parentElement.classList.contains('i-intro')){const intro=document.createElement('div');intro.className='i-intro';hero.before(intro);intro.append(hero,$('home'))}
-  hero.innerHTML='<div class="eyebrow">Laboratório de build</div><h1>Planejamento <span>'+esc(b?.character?.className==='Monk'&&b?.character?.ascendClassName==='Invoker'?'Froststorm':'de build')+'</span></h1><p class="muted">'+(b?esc(buildLabel(b))+' · '+esc(origin(b)):'Importe um snapshot do Path of Building 2')+'</p>';
+  hero.innerHTML='<div class="eyebrow">Laboratório de builds</div><h1>Planejamento <span>'+esc(b?.character?.className==='Monk'&&b?.character?.ascendClassName==='Invoker'?'Froststorm':'de build')+'</span></h1><p class="muted">'+(b?esc(buildLabel(b))+' · '+esc(origin(b)):'Importe um snapshot do Path of Building 2')+'</p>';
   document.querySelector('footer').firstChild.textContent='ExileLab · Imperial Edition · Dados locais · ';
   content.parentElement.classList.toggle('i-overview-shell',tab==='Visão geral');
+  if(tab==='Visão geral'&&!b){
+   if(!keys.some(k=>state[k]))content.replaceChildren();
+   return;
+  }
   if(tab==='Visão geral'||tab==='Passivas'){
    if(tab==='Visão geral'){
     const panels=[...content.querySelectorAll(':scope > .panel')];const overview=panels.find(p=>p.querySelector('h2')?.textContent==='Visão geral');
     if(b&&overview){overview.classList.add('i-summary');const grid=overview.querySelector('.grid');if(grid){const cards=document.createElement('div');cards.innerHTML=metricCards(b);grid.replaceWith(cards.firstElementChild)}let resist=$('resists');if(resist){resist.className='quiet i-resist-detail';resist.textContent='Ver resistências e caos'}overview.querySelector('.row.space')?.classList.add('i-summary-actions');}
     const management=panels.find(p=>p.querySelector('h2')?.textContent==='Gerenciar build');let mgmt=null;if(management){mgmt=document.createElement('details');mgmt.className='w-management panel';const s=document.createElement('summary');s.textContent='Gerenciar build · versões, anotações e exportação';mgmt.append(s,...Array.from(management.children).filter(x=>x.tagName!=='H2'));management.replaceWith(mgmt)}
     const board=document.createElement('div');board.className='i-board';board.innerHTML=treeHtml(b)+gearColumn(b);if(mgmt)mgmt.before(board);else content.append(board);
-    const below=document.createElement('div');below.className='i-bottom';if(b)below.innerHTML=goalsHtml(b);if(planCompatible(b))below.insertAdjacentHTML('beforeend',targetsHtml(b));board.append(below);board.querySelector('#iGearColumn').append($('wTrade'));
-    if($('iCombat'))$('iCombat').onclick=calcModal;if($('iScenario'))$('iScenario').onclick=scenarioModal;if($('iOptimize'))$('iOptimize').onclick=passiveOptModal;
-    bindDolls(b);getArt().then(()=>{const live=$('iGearColumn');if(live&&live===board.querySelector('#iGearColumn')&&b===selectedBuild()){const dock=$('wTrade');if(dock)content.parentElement.append(dock);live.outerHTML=gearColumn(b);if(dock)$('iGearColumn').append(dock);bindDolls(b)}});
+    const below=document.createElement('div');below.className='i-bottom';if(b)below.innerHTML=goalsHtml(b);if(planCompatible(b))below.insertAdjacentHTML('beforeend',targetsHtml(b));board.append(below);
+    $('iCombat').onclick=calcModal;
+    $('iArena').onclick=()=>{tab='Laboratório';render();$('content').scrollIntoView({block:'start'})};
+    bindDolls(b);
+    if(!artCatalog)getArt().then(art=>{
+     const live=$('iGearColumn');
+     if(art&&live&&live===board.querySelector('#iGearColumn')&&b===selectedBuild()){live.outerHTML=gearColumn(b);bindDolls(b)}
+    });
    }else content.insertAdjacentHTML('beforeend','<div class="i-passive-board">'+treeHtml(b)+'</div>');
    const canvas=$('wCanvas');$('wOptimize').onclick=()=>passiveOptModal();$('wCombined').onclick=()=>scenarioModal();$('wRouteCalc').onclick=()=>calculateRoute(b);updateRouteResult();
    getTree().then(d=>{if(canvas.isConnected)graphInstance=graph(canvas,d,b)}).catch(e=>{if(canvas.isConnected)$('wNodeDetail').textContent='Não foi possível carregar o mapa: '+e.message+'. A otimização nativa continua disponível.'});
-   document.querySelectorAll('[data-wpreset]').forEach(btn=>btn.onclick=async()=>{const cap=+btn.dataset.wpreset;try{captureDock();dockDraft.slot='Body Armour';dockDraft.currency='divine';dockDraft.url=await preset(cap,b);dockResult=null;dockError='';dockRender(b);$('wTrade').scrollIntoView({block:'nearest',behavior:'smooth'});$('wTradeUrl').focus({preventScroll:true})}catch(e){dockError=e.message;dockRender(b)}});
+   document.querySelectorAll('[data-wpreset]').forEach(btn=>btn.onclick=()=>openPreset(+btn.dataset.wpreset,b));
   }
   if(tab==='Equipamentos'){renderItemRows(b);getArt().then(()=>{if(tab==='Equipamentos'&&b===selectedBuild())renderItemRows(b)})}
-  dockRender(b);
+
  }
  window.exileTradeComparison=marketComparison;
  window.exileTradeBindArt=bindArt;
  const originalRender=render;
- render=function(){captureDock();const dock=$('wTrade'),shell=$('content')?.parentElement;if(dock&&shell&&dock.parentElement!==shell)shell.append(dock);originalRender();workspaceLayout()};
+ render=function(){originalRender();workspaceLayout()};
  render();
 })();
