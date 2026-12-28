@@ -1,4 +1,4 @@
-/* global ExileClipboard, readMarketCapture, marketCaptureBatch, ExileMarket, shopRows, shopQuery, shopNew, shopOptions, shopWeightDefaults,
+/* global keys, names, buildLabel, startImport, render, ExileClipboard, readMarketCapture, marketCaptureBatch, ExileMarket, shopRows, shopQuery, shopNew, shopOptions, shopWeightDefaults,
    shopEligible, SHOP_WEAPON_CATS, SHOP_CAT_NAMES, shopUrl, shopModal, itemName,
    parseXML, showModal, modal, state, selected, hashXML, CALC_COMMIT, SHOP_AFFIX_MAP, $, esc */
 (()=>{
@@ -10,7 +10,7 @@
   const category=kind=>categoryMap[kind]||(!kind||kind==='ambiguous'?'':(
     ['Helmet','Boots','Gloves','Shield','Buckler','Focus','Quiver'].includes(kind)?'armour.':
     ['Amulet','Belt','Ring'].includes(kind)?'accessory.':'weapon.')+kind.toLowerCase());
-  const names={divine:'Div',exalted:'Ex',chaos:'Caos'};
+  const currencyNames={divine:'Div',exalted:'Ex',chaos:'Caos'};
   const goals=[['balanced','Equilíbrio'],['damage','Dano'],['defence','Defesa'],['mana','Mana e Spirit'],['value','Custo-benefício']];
   const labels={attack:'Ataque',lightning:'Raio',melee:'Corpo a corpo',cold:'Gelo',spell:'Magia',fire:'Fogo',
     chaos:'Caos',projectile:'Projétil',area:'Área',strike:'Golpe',minion:'Lacaio',bow:'Arco',physical:'Físico'};
@@ -91,10 +91,26 @@
     if(o.ManaLeechRateTotal<a.ManaLeechRateTotal)drops.push('Dreno de mana/s '+fmt(a.ManaLeechRateTotal)+' → '+fmt(o.ManaLeechRateTotal));
     return drops.length?'<p class="mk-alert">'+drops.join(' · ')+'</p>':'';
   }
+  function copyImpact(row){
+    const {market,c,item,issues,impact}=row,a=market.baseline,o=c.output;
+    const usable=o&&a.CombinedDPS>0&&o.CombinedDPS>0&&c.baseName===item.base;
+    const review=issues.length>0;
+    const explain=issues.map(msg=>/^Modificadores sem suporte completo: 50% increased broken stance magnitude$/i.test(msg)?
+      'O PoB2 não simula os 50% de aumento na magnitude da postura quebrada (Broken Stance).':msg);
+    const title=review?(c.unsupported?.length?'DPS parcial':'DPS hipotético'):
+      impact>0?'Melhora no critério escolhido':impact<0?'Piora no critério escolhido':'Sem mudança no critério escolhido';
+    const metrics=usable?'<div class="mk-verdict"><strong>'+title+'</strong><span>DPS combinado '+fmt(a.CombinedDPS)+' → '+fmt(o.CombinedDPS)+'</span></div>'+
+      '<div class="mk-strip"><div>DPS combinado<b>'+delta(100,o.CombinedDPS/a.CombinedDPS*100,false,'%')+'</b></div>'+
+      '<div>Escudo de energia<b>'+delta(a.EnergyShield,o.EnergyShield)+'</b></div>'+
+      '<div>Mana livre<b>'+delta(a.ManaUnreserved,o.ManaUnreserved)+'</b></div>'+
+      '<div>Crítico<b>'+delta(a.CritChance,o.CritChance,false,' p.p.')+'</b></div></div>'+losses(a,o):'';
+    return metrics+(review?'<p class="mk-alert">Fora do ranking · '+esc(explain[0])+'</p>'+
+      (explain.length>1?'<details><summary>Mais pendências ('+(explain.length-1)+')</summary>'+explain.slice(1).map(esc).join(' · ')+'</details>':''):'');
+  }
   function card(row,i,q){
     const {item,c,issues,impact,value,market}=row,a=market.baseline,o=c.output;
-    const p=item.cost>0?'≈ '+money(item.cost)+' '+names[q.currency]:'';
-    const exact=item.price?money(Number(String(item.price.amount).replace(',','.')))+' '+names[item.price.currency]:'';
+    const p=item.cost>0?'≈ '+money(item.cost)+' '+currencyNames[q.currency]:'';
+    const exact=item.price?money(Number(String(item.price.amount).replace(',','.')))+' '+currencyNames[item.price.currency]:'';
     const pasted=item.copied||item.capture;
     const context=item.copied?(item.warnings.length?'Estimativa · confira os detalhes nas notas':'') :item.capture?'Print '+item.number+' · '+(item.labelPrice||'sem preço confirmado')+
       (item.estimatedQuality!=null?' · qualidade '+item.estimatedQuality+'% (estimada)':''):item.model?'Modelo PoB2 · '+(item.count==null?'preço agregado':fmt(item.count)+' observações'):
@@ -108,7 +124,7 @@
         '<p>O PoB2 aplicou os efeitos normais das runas. Esta build não ativa os seguintes efeitos vinculados.</p>'+
         '<pre>'+esc(c.inactiveBonded.join('\n'))+'</pre></details>':'')+
       (item.ice?'<p>Somente a habilidade selecionada. Fragmentos de Gelo (nível '+item.ice+') contra inimigos congelados ficam fora do cálculo.</p>':'')+
-      (issues.length?(pasted?
+      (item.copied?copyImpact(row):issues.length?(item.capture?
         (o&&a.CombinedDPS>0&&o.CombinedDPS>0&&c.baseName===item.base?
           '<p><strong>'+(c.unsupported?.length?'DPS parcial':'DPS hipotético')+'</strong> · '+fmt(a.CombinedDPS)+' → '+fmt(o.CombinedDPS)+' '+delta(100,o.CombinedDPS/a.CombinedDPS*100,false,'%')+'</p>':'')+
         '<p class="mk-alert">Troca com pendências · '+esc(issues[0])+'</p>'+
@@ -116,9 +132,8 @@
         '<p class="mk-alert">Fora do ranking · '+issues.map(esc).join(' · ')+'</p>'):
         '<div class="mk-strip"><div>DPS combinado<b>'+delta(100,o.CombinedDPS/a.CombinedDPS*100,false,'%')+'</b></div>'+
         '<div>Escudo<b>'+delta(a.EnergyShield,o.EnergyShield)+'</b></div><div>Impacto<b>'+delta(0,impact)+'</b></div>'+
-        (pasted?'<div>Mana livre<b>'+delta(a.ManaUnreserved,o.ManaUnreserved)+'</b></div>':'<div>Pontos/'+names[q.currency]+'<b>'+fmt(value)+'</b></div>')+'</div>')+
-      (pasted&&o&&!issues.length?'<p><strong>'+(impact>0?'Melhora':impact<0?'Piora':'Sem mudança')+' no critério escolhido</strong> · DPS combinado de '+fmt(a.CombinedDPS)+' para '+fmt(o.CombinedDPS)+'</p>':'')+
-      (item.copied&&o?losses(a,o):'')+
+        (item.capture?'<div>Mana livre<b>'+delta(a.ManaUnreserved,o.ManaUnreserved)+'</b></div>':'<div>Pontos/'+currencyNames[q.currency]+'<b>'+fmt(value)+'</b></div>')+'</div>')+
+      (item.capture&&o&&!issues.length?'<p><strong>'+(impact>0?'Melhora':impact<0?'Piora':'Sem mudança')+' no critério escolhido</strong> · DPS combinado de '+fmt(a.CombinedDPS)+' para '+fmt(o.CombinedDPS)+'</p>':'')+
       '<details><summary>Comparação com o equipado</summary>'+
       (o?metricTable(a,o):'')+'<h4>Equipado</h4><pre>'+esc(q.current||'Posição vazia')+'</pre>'+
       '<h4>'+(item.model?'Modelo teórico do PoB2':'Item avaliado')+'</h4><pre>'+esc(item.raw||c.model||'Sem modelo compatível')+'</pre></details>'+
@@ -138,7 +153,21 @@
   const baskets=new WeakMap();
   async function open(slot,resume=false){
     const original=state[selected];
-    if(!shopEligible(original))return shopModal(slot);
+    if(!shopEligible(original)){
+      if(app?.enabled)return shopModal(slot);
+      const available=keys.filter(k=>shopEligible(state[k]));
+      showModal('Mercado','ExileLab  /  Equipamentos','<section class="mk-start"><h3>Escolha uma build para comparar</h3>'+
+        '<p>O Mercado precisa do XML original do PoB2 para simular a troca. Depois da importação, copie a peça no Trade e cole aqui com Ctrl + V.</p>'+
+        available.map(k=>'<button class="wide" data-market-build="'+k+'">Usar '+esc(names[k])+' · '+esc(buildLabel(state[k]))+'</button>').join('')+
+        '<button class="wide primary" id="mkImport">Importar build do PoB2</button>'+
+        '<button class="wide" id="mkManual">Abrir filtros manuais</button></section>');
+      $('mkImport').onclick=()=>startImport();
+      $('mkManual').onclick=()=>shopModal(slot);
+      for(const btn of modal.querySelectorAll('[data-market-build]'))btn.onclick=()=>{
+        selected=btn.dataset.marketBuild;render();open(slot);
+      };
+      return;
+    }
     $('mkAppTip')?.remove();
     const rootId='mkApp';
     showModal('Mercado','ExileLab  /  Equipamentos','<div id="mkApp"><p role="status">Lendo a configuração do PoB2…</p></div>');
@@ -190,7 +219,7 @@
         '<label>Prioridade<select id="mkGoal">'+opts(goals,'balanced')+'</select></label>'+
         '<label id="mkLeagueLabel">Liga<input id="mkLeague" maxlength="80" value="'+esc(lg)+'" placeholder="Liga do personagem"></label>'+
         '<label id="mkCapLabel">Orçamento<div class="mk-amount"><input id="mkCap" inputmode="decimal" autocomplete="off" placeholder="Sem teto" aria-label="Orçamento máximo">'+
-        '<select id="mkCurrency" aria-label="Moeda">'+opts(Object.entries(names),'divine')+'</select></div></label></div>'+
+        '<select id="mkCurrency" aria-label="Moeda">'+opts(Object.entries(currencyNames),'divine')+'</select></div></label></div>'+
         '<label id="mkFileLabel">Arquivo estruturado<input id="mkFile" type="file" accept="application/json,.json"></label>'+
         '<details id="mkCriteria"><summary>Detalhes da simulação</summary><small id="mkMechanics"></small><div id="mkReason" class="mk-reason"></div><div id="mkHints"></div>'+
         '<small>O ranking combina o DPS do golpe escolhido, defesas, recursos e afecções. Os pesos mudam com a prioridade.</small></details></section></div>'+
@@ -396,7 +425,7 @@
         $('mkStatus').textContent='';$('mkResults').replaceChildren();$('mkOfficial').replaceChildren();
         if(resetSlot){
           const row=slots.find(x=>x[0]===val('mkSlot')),i=b.equipment.find(x=>x.slot===row[0]);
-          const item=i&&identify(i.text,catalog);
+          const item=i?.text&&identify(i.text,catalog);
           $('mkCurrent').textContent=item?.name||'Posição vazia';
           $('mkBase').textContent=item?.base||'';
           $('mkCategoryLabel').hidden=row[3]!=='weapon';
@@ -587,8 +616,8 @@
           }
           if(!valid())return;
           signal.throwIfAborted();
-          if(fx)warn.push('poe.ninja · consulta em '+when(fx.catalogAt||fx.checkedAt)+'. Câmbio estimado em '+names[fx.primary]+': '+
-            Object.entries(fx.rates).map(([k,v])=>'1 '+names[k]+' = '+money(v)).join(' · ')+'.');
+          if(fx)warn.push('poe.ninja · consulta em '+when(fx.catalogAt||fx.checkedAt)+'. Câmbio estimado em '+currencyNames[fx.primary]+': '+
+            Object.entries(fx.rates).map(([k,v])=>'1 '+currencyNames[k]+' = '+money(v)).join(' · ')+'.');
           const notes=()=>warn.map(s=>'<p class="mk-note">'+esc(s)+'</p>').join('')+
             (rejected.length?'<details><summary>Descartados ('+rejected.length+')</summary>'+rejected.map(s=>'<p>'+esc(s)+'</p>').join('')+'</details>':'');
           if(!pool.length){
@@ -603,8 +632,8 @@
             const computed=ranked.filter(x=>x.c.output).length;
             const progress=drafts.length>1?computed+' de '+drafts.length+' peças simuladas':computed?'Comparação concluída':'Simulação indisponível';
             const copied=q.mode==='copy';
-            status(copied?(ok?ok+(ok===1?' item comparado':' itens comparados'):'Sem troca confirmada')+
-              (ranked.length>ok?' · '+(ranked.length-ok)+' para revisão':''):q.mode==='capture'?progress+(rejected.length?' · Corrija a leitura abaixo':'')+
+            status(copied?(computed?computed+(computed===1?' item comparado':' itens comparados'):'Nenhum item simulado')+
+              (ranked.length>ok?' · '+(ranked.length-ok)+' fora do ranking':''):q.mode==='capture'?progress+(rejected.length?' · Corrija a leitura abaixo':'')+
               (ranked.length>ok?' · Confira as pendências':''):ok+' no ranking · '+(ranked.length-ok)+' para revisão · '+at+' de '+pool.length+' avaliados');
             area.innerHTML='<div class="mk-summary">'+esc(copied?q.chosen.name+' · '+$('mkCurrent').textContent+' · '+$('mkGoal').selectedOptions[0].textContent:q.mode==='capture'?q.chosen.name+' · '+$('mkCurrent').textContent:caption)+
               (copied?'<button id="mkBack" type="button">Voltar aos itens ↑</button>':'')+'</div>'+((copied||q.mode==='capture')?'':notes())+

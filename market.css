@@ -180,3 +180,10 @@ dialog:has(#mkApp) #closeModal {flex:none;width:40px;min-height:40px;background:
   #mkApp .mk-head {grid-template-columns:20px minmax(0,1fr) minmax(0,25%)}
   #mkApp .mk-head b {font-size:17px}
 }
+
+#mkApp .mk-verdict {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px;color:#f3e9d4}
+#mkApp .mk-verdict span {font-variant-numeric:tabular-nums;color:#e1d8ca}
+#mkApp .mk-review .mk-verdict strong {color:#ffc095}
+.mk-start {display:grid;gap:10px;line-height:1.5}
+.mk-start :is(p,h3) {margin:0}
+.mk-start h3 {font:normal 21px var(--serif);color:#f5deb0}

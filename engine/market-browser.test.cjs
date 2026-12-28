@@ -35,7 +35,9 @@ async function test(){
       return route.continue();
     });
     await p.goto(server);
-    await p.click('#newImport');
+    assert.equal(await p.locator('#wTree').count(),0);
+    await p.click('#wMarket');
+    await p.click('#mkImport');
     await p.fill('#code',synthetic);
     for(const id of ['next','confirmImport','finish'])await p.click('#'+id);
     // Only the explicit paste event reads an item. Isolate the clipboard and never hit Trade.
@@ -45,6 +47,12 @@ async function test(){
     },text);
     const copy=require('./market-copy.cjs');
     const widths=[320,360,390,768,1024,1366,1440];
+    // Opt-in visual checks on this isolated fixture only, never on user pages.
+    async function visual(label){
+      if(!process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[ui-check]')||process.env.VERCEL_ENV!=='preview')return;
+      const jpeg=await p.screenshot({type:'jpeg',quality:55});
+      jpeg.toString('base64').match(/.{1,2600}/g).forEach((part,i)=>console.log('test-ui:'+label+':'+i+':'+part));
+    }
     async function fits(ids){
       const sizes=await p.evaluate(list=>list.flatMap(id=>{
         const el=document.getElementById(id);
@@ -56,6 +64,7 @@ async function test(){
       await p.setViewportSize({width,height:900});
       await fits(['tabs','content','wTree','iGearColumn']);
     }
+    await visual('dashboard');
     await p.click('[data-tab="Laboratório"]');
     await p.waitForSelector('#battleEntry');
     assert.ok(await p.isVisible('#autoBattleEntry')&&await p.isVisible('#phaseEntry'));
@@ -79,16 +88,22 @@ async function test(){
       await p.setViewportSize({width,height:850});
       await fits(['modal','mkApp','mkForm','mkCopies','mkBuild']);
     }
+    await visual('copy');
     await p.locator('#mkPaste').press('Control+Enter');
     await p.waitForSelector('#mkResults article:nth-of-type(2)',{timeout:42000});
     assert.match(await p.innerText('#mkStatus'),/2 itens comparados/);
     assert.match(await p.innerText('#mkResults'),/DPS combinado/);
+    await visual('result');
     await p.click('#mkBack');await p.click('[data-remove="1"]');
     assert.equal(await p.locator('#mkResults article').count(),0);
     await paste(copy.staff);
     assert.equal(await p.inputValue('#mkCategory'),'weapon.warstaff');
     assert.equal(await p.inputValue('#mkSlot'),'Weapon 1');
     assert.match(await p.innerText('#mkMatch'),/1 de 2/);
+    await p.click('#mkSearch');
+    await p.waitForSelector('#mkResults .mk-review',{timeout:42000});
+    assert.match(await p.innerText('#mkResults'),/fora do ranking|postura quebrada/i);
+    await p.click('#mkBack');
     await p.click('[data-choose="0"]');await p.selectOption('#mkSlot','Ring 2');
     await paste(copy.ring.replace('Dawn Band','Second Ring'));
     assert.equal(await p.inputValue('#mkSlot'),'Ring 2');

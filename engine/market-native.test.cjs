@@ -74,7 +74,15 @@ async function main(){
   assert.equal(tested.lines.explicit,6);
   assert.equal(tested.inactiveBonded.length,3);
   assert.equal(tested.output.FireResist,actual.market.baseline.FireResist-20);
-  assert.deepEqual(core.inspect({...mixed,base:tested.baseName},tested,actual.market),[]);
+  // The pinned PoB2 knows the base but does not model this one implicit.
+  // Keep the partial calculation visible, without promoting an unsupported swap.
+  const issues=core.inspect({...mixed,base:tested.baseName},tested,actual.market);
+  assert.deepEqual(tested.unsupported.map(x=>x.toLowerCase()),['50% increased broken stance magnitude']);
+  assert.equal(issues.length,1);
+  assert.match(issues[0],/broken stance magnitude/i);
+  const [partial]=core.rank([{item:{...mixed,base:tested.baseName},c:tested,market:actual.market}],'damage');
+  assert.equal(partial.impact,null);
+  assert.equal(partial.value,null);
   const weapons=await run({...options,market:{slot:'Weapon 1',audit:true,models:[
     {name:'Pillar of the Caged God',baseType:'Long Quarterstaff'},
     {name:'Pillar of the Caged God',baseType:'Runeforged Long Quarterstaff'},
