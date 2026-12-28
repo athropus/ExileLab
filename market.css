@@ -115,7 +115,9 @@ dialog:has(#mkApp) #closeModal {flex:none;width:40px;min-height:40px;background:
 #mkApp .mk-row h3 {font:normal 21px/1.2 var(--serif);margin:0;color:#fae5bd}
 #mkApp :is(#mkCount,.mk-row small) {font-size:12px;letter-spacing:.025em;color:#e0cda6;font-variant-numeric:tabular-nums}
 #mkApp .mk-grid {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px}
-#mkApp :is(.mk-equipped,.mk-wide) {grid-column:1/-1}
+#mkApp .mk-equipped,
+#mkApp.mk-copying .mk-grid:has(#mkCategoryLabel[hidden]) label:first-child,
+#mkApp.mk-copying .mk-grid #mkSetLabel:not([hidden])+label {grid-column:1/-1}
 #mkApp .mk-equipped {border:1px solid #736144;border-left:3px solid #d3ac67;border-radius:3px;background:#191817}
 #mkApp label {color:#e0dccf;font-weight:550}
 #mkApp :is(select,input,textarea) {width:100%;min-width:0;max-width:100%;border:1px solid #686862;background:#101318;color:#f5eddd;border-radius:4px}
@@ -151,7 +153,7 @@ dialog:has(#mkApp) #closeModal {flex:none;width:40px;min-height:40px;background:
 #mkApp #mkSearch {min-height:47px;white-space:normal}
 #mkApp.mk-copying .mk-actions:not(:has(#mkStop:not([hidden]))) {grid-template-columns:1fr}
 #mkApp.mk-copying .mk-actions:has(#mkStop:not([hidden])) {grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-#mkApp #mkStatus {scroll-margin-top:96px;line-height:1.45;font-weight:650;font-size:16px}
+#mkApp #mkStatus {scroll-margin-top:84px;line-height:1.45;font-weight:650;font-size:16px}
 #mkApp .mk-summary {font-size:14px;color:#e8dfce}
 #mkApp .mk-card {gap:10px;font-variant-numeric:tabular-nums}
 #mkApp .mk-head {border-bottom:1px solid #66563f;padding-bottom:10px}
@@ -166,7 +168,6 @@ dialog:has(#mkApp) #closeModal {flex:none;width:40px;min-height:40px;background:
   #mkApp.mk-copying #mkSearch::after {content:'Ctrl + Enter';padding-left:12px;border-left:1px solid #76572e;margin-left:12px;font-weight:500;font-size:13px}
   #mkApp:not(.mk-copying) .mk-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
   #mkApp:not(.mk-copying) .mk-equipped {grid-row:1;grid-column:3;align-self:end;min-height:62px}
-  #mkApp:not(.mk-copying) .mk-wide {grid-column:auto}
 }
 @media(max-width:570px) {
   dialog:has(#mkApp) {width:calc(100% - 12px);--mk-pad:12px}
@@ -176,6 +177,7 @@ dialog:has(#mkApp) #closeModal {flex:none;width:40px;min-height:40px;background:
   #mkApp .mk-modes select {grid-column:1/-1;min-height:37px}
   #mkApp .mk-modes button {font-size:13px;padding:6px}
   #mkApp .mk-grid {grid-template-columns:minmax(0,1fr)}
+  #mkApp #mkStatus {scroll-margin-top:70px}
   #mkApp .mk-card {padding:11px}
   #mkApp .mk-head {grid-template-columns:20px minmax(0,1fr) minmax(0,25%)}
   #mkApp .mk-head b {font-size:17px}

@@ -446,7 +446,6 @@
         root.classList.toggle('mk-copying',copy);
         if(desktop){
           $('mkCopy').hidden=!copy;
-          $('mkGoal').closest('label').classList.toggle('mk-wide',$('mkSetLabel').hidden);
           $('mkAdvanced').hidden=copy;
           $('mkMode').classList.toggle('mk-selected',!copy&&!guided);
           for(const btn of root.querySelectorAll('[data-source]'))btn.setAttribute('aria-pressed',String(btn.dataset.source===q.mode));

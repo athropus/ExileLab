@@ -140,6 +140,11 @@ dialog:has(.gear-inspector) .modalhead h2{font-size:clamp(22px,5vw,29px);overflo
 .panel>.row.space:first-child:not(.i-summary-actions),.panel:not(.i-summary)>h2:first-child {
   padding-bottom:11px;border-bottom:1px solid #6d624e;margin-bottom:10px;
 }
+#home .panel>.row.space:only-child {border:0;margin:0;padding:0}
+@media(min-width:621px) {
+  .i-has-build .i-intro {align-items:center}
+  .i-has-build .i-intro .hero p {display:none}
+}
 .versions {display:inline-flex;max-width:100%;padding:4px;gap:3px;background:#0c0e12e8;border:1px solid #7a6746;border-radius:5px}
 .versions button {color:#d6d6d4;border:1px solid transparent;background:#1b1f25}
 .versions button.active,.i-route .w-route-grid .chosen,.segments button.active {

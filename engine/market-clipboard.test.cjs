@@ -70,10 +70,26 @@ test('clipboard: native English quarterstaff keeps the implicit and sockets, ign
   const item=list[0];
   assert.equal(item.base,'Dreaming Quarterstaff');
   assert.equal(item.raw.match(/\(rune\)/g).length,6);
+  assert.doesNotMatch(item.raw,/^Quarterstaff$/m);
+  const affix=add([],gameStaff.replace('+29 to Dexterity','Quarterstaff')).added[0];
+  assert.match(affix.raw,/^Quarterstaff$/m);
   assert.match(item.raw,/50% increased Broken Stance Magnitude \(implicit\)/);
   assert.match(item.raw,/\+5 to Level of all Melee Skills/);
   assert.equal(item.labelPrice,'350 divine');
   assert.doesNotMatch(item.raw,/Note|divine/);
   assert.match(add(list,gameStaff.split('Note:')[0]).notes[0],/já está/);
   assert.equal(list.length,1);
+});
+
+test('clipboard: eight-item limit, safe rejection and price update when full',()=>{
+  const list=[];
+  const batch=Array.from({length:8},(_,i)=>ring.replace('Dawn Band','Ring '+i));
+  assert.equal(add(list,batch.join('\n')).added.length,8);
+  assert.match(add(list,ring).notes[0],/Lista cheia/);
+  assert.equal(add(list,batch[0].replace('1.5 divine','4 divine')).priceUpdated,true);
+  assert.equal(list[0].labelPrice,'4 divine');
+  assert.equal(list.length,8);
+  assert.throws(()=>add(list,batch.concat(ring).join('\n')),/oito/);
+  assert.equal(list.length,8);
+  assert.match(add([],ring+'\nhttps://example.com').notes[0],/endereços externos/);
 });

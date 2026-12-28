@@ -155,7 +155,6 @@
  }
  function treeHtml(b){
   return '<section class="panel w-tree" id="wTree"><div class="w-tree-header"><h2>Árvore de passivas</h2><button id="wCombined" class="primary w-compact">Simulação combinada</button><button id="wOptimize" class="w-compact">Otimizar passivas</button></div>'+
-   ''+
    '<div class="w-tree-tools"><button id="wFull">Visão completa</button><button id="wFocus">Minha árvore</button><button id="wRouteFocus">Ver rota</button><button id="wZoomIn" aria-label="Aproximar">＋</button><button id="wZoomOut" aria-label="Afastar">−</button><button id="wPan" aria-pressed="false">Mover no toque</button><button id="wExpand" aria-label="Expandir árvore">⛶</button><input id="wSearch" type="search" placeholder="Buscar passiva / ID" aria-label="Buscar passiva" style="max-width:220px"><button id="wSearchGo">Buscar</button></div>'+
    '<div class="w-legend"><span><i style="background:'+color.allocated+'"></i>Alocado</span><span><i style="background:'+color.route+'"></i>Rota selecionada</span><span><i style="background:'+color.future+'"></i>Caminho até CI</span><span><i style="background:'+color.normal+'"></i>Disponível</span></div>'+
    '<div class="w-canvas-wrap"><canvas class="w-tree-canvas" id="wCanvas" aria-label="Mapa da árvore de passivas"></canvas></div><div class="w-node-detail" id="wNodeDetail" role="status">Carregando catálogo de passivas…</div>'+
@@ -383,7 +382,11 @@
   const welcome=tab==='Visão geral'&&!keys.some(k=>state[k]);
   main.classList.toggle('i-welcome',welcome);
   main.classList.toggle('i-has-build',!!b);const hero=main.querySelector('.hero');if(!hero.parentElement.classList.contains('i-intro')){const intro=document.createElement('div');intro.className='i-intro';hero.before(intro);intro.append(hero,$('home'))}
-  hero.innerHTML='<div class="eyebrow">Laboratório de builds</div><h1>Planejamento <span>'+esc(b?.character?.className==='Monk'&&b?.character?.ascendClassName==='Invoker'?'Froststorm':'de build')+'</span></h1><p class="muted">'+(b?esc(buildLabel(b))+' · '+esc(origin(b)):'Importe um snapshot do Path of Building 2')+'</p>';
+  const planning=tab==='Visão geral';
+  const page=planning?'Planejamento <span>'+(b?.character?.className==='Monk'&&b?.character?.ascendClassName==='Invoker'?'Froststorm':'de build')+'</span>':
+    tab==='Laboratório'?'Combate <span>e Lab</span>':esc(tab);
+  hero.innerHTML='<div class="eyebrow">Laboratório de builds</div><h1>'+page+'</h1><p class="muted">'+
+   (b?esc(buildLabel(b))+' · '+esc(origin(b)):'Importe um snapshot do Path of Building 2')+'</p>';
   document.querySelector('footer').firstChild.textContent='ExileLab · Imperial Edition · Dados locais · ';
   content.parentElement.classList.toggle('i-overview-shell',tab==='Visão geral');
   if(tab==='Visão geral'&&!b){

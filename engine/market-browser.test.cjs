@@ -47,12 +47,6 @@ async function test(){
     },text);
     const copy=require('./market-copy.cjs');
     const widths=[320,360,390,768,1024,1366,1440];
-    // Opt-in visual checks on this isolated fixture only, never on user pages.
-    async function visual(label){
-      if(!process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[ui-check]')||process.env.VERCEL_ENV!=='preview')return;
-      const jpeg=await p.screenshot({type:'jpeg',quality:55});
-      jpeg.toString('base64').match(/.{1,1536}/g).forEach((part,i)=>console.log('test-ui:'+label+':'+i+':'+part));
-    }
     async function fits(ids){
       const sizes=await p.evaluate(list=>list.flatMap(id=>{
         const el=document.getElementById(id);
@@ -64,10 +58,9 @@ async function test(){
       await p.setViewportSize({width,height:900});
       await fits(['tabs','content','wTree','iGearColumn']);
     }
-    await visual('dashboard');
     await p.click('[data-tab="Laboratório"]');
-    await visual('lab');
     await p.waitForSelector('#battleEntry');
+    assert.equal(await p.innerText('main .hero h1'),'Combate e Lab');
     assert.ok(await p.isVisible('#autoBattleEntry')&&await p.isVisible('#phaseEntry'));
     assert.ok(!await p.isVisible('#scanHistory'));
     await p.click('.lab-primary summary');assert.ok(await p.isVisible('#scanHistory'));
@@ -89,13 +82,12 @@ async function test(){
       await p.setViewportSize({width,height:850});
       await fits(['modal','mkApp','mkForm','mkCopies','mkBuild']);
     }
-    await p.click('[data-choose="0"]'); // clear the inline rejection from the previous paste
-    await visual('copy');
+    await p.click('[data-choose="0"]');
+    assert.equal(await p.textContent('#mkFeedback'),'');
     await p.locator('#mkPaste').press('Control+Enter');
     await p.waitForSelector('#mkResults article:nth-of-type(2)',{timeout:42000});
     assert.match(await p.innerText('#mkStatus'),/2 itens comparados/);
     assert.match(await p.innerText('#mkResults'),/DPS combinado/);
-    await visual('result');
     await p.click('#mkBack');await p.click('[data-remove="1"]');
     assert.equal(await p.locator('#mkResults article').count(),0);
     await paste(copy.staff);

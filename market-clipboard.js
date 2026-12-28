@@ -73,6 +73,16 @@ const ExileClipboard=(()=>{
       base=Object.keys(catalog.bases).filter(x=>(' '+name+' ').includes(' '+x+' ')).sort((a,b)=>b.length-a.length)[0];
     const kind=Object.hasOwn(catalog.bases,base)&&catalog.bases[base];
     if(!base||!kind||kind==='ambiguous')throw Error('Base desconhecida ou ambígua. Copie o item em inglês no formato do PoB2.');
+    // The client calls Warstaves "Quarterstaff". In the weapon property header
+    // PoB2 otherwise counts that class caption as an extra unsupported affix.
+    // Leave every line in the modifier sections untouched.
+    if(native&&separated&&kind==='Warstaff'){
+      const caption=clean.indexOf('--------')+1;
+      if(caption<clean.findIndex(x=>/^Item Level:/i.test(x))&&/^Quartersta(?:ff|ves)$/i.test(clean[caption])){
+        clean.splice(caption,1);
+        parsed.raw=clean.join('\n');
+      }
+    }
     return {...parsed,name,base,kind,labelPrice:labelPrice||parsed.price||'',price:undefined,copied:true};
   }
   function add(items,text,catalog){

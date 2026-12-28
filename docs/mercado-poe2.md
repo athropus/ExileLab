@@ -1,5 +1,17 @@
 # ExileLab · Mercado de equipamentos do Path of Exile 2
 
+## Comparar itens no PC
+
+1. Abra **Mercado** na barra superior. Se for o primeiro acesso neste navegador, importe o código ou arquivo do PoB2 e volte ao Mercado.
+2. No anúncio do Trade, use **Copiar item** na extensão. Prefira o texto completo em inglês ou no formato do PoB2. O link da busca não contém os atributos da peça.
+3. Em **Colar item**, use **Ctrl + V**. Repita para incluir até oito peças. Se vier um preço no texto, ele aparece ao lado do nome. A comparação funciona também sem preço.
+4. Confira **Equipamento** e **Habilidade**. Ao colar dois tipos de peça, selecione uma na lista para trocar de grupo. Para anéis, confira qual dos dois será substituído.
+5. Pressione **Ctrl + Enter** para comparar. O Lab envia o XML e o texto das peças selecionadas ao motor de cálculo, sem alterar a build original.
+
+O ranking considera apenas trocas sem pendências. **DPS parcial** indica que o motor não conseguiu simular algum modificador. **DPS hipotético** pode indicar requisitos de equipamento que o personagem ainda não cumpre. Confira o aviso de cada peça e as perdas de resistência.
+
+Use **Voltar aos itens** para mudar a prioridade ou comparar outra peça. A lista e as escolhas ficam na memória da aba para cada build. Recarregar a página limpa a lista. Para montar uma busca, abra **Buscar no Trade**. Os filtros manuais continuam ali.
+
 **Atualização para Android** · [Aplicativo de prévia, instalação, permissões e testes](android-mercado.md). A seção 7, item 6 dos termos da GGG exige autorização prévia por escrito para enquadrar conteúdo do site. A integração usa abas do navegador e compartilhamento voluntário de links de pesquisa.
 
 **Relatório de engenharia • 27 de dezembro de 2026 • Prévia em `feat/mercado-pob2`**

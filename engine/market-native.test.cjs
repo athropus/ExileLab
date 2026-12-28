@@ -67,9 +67,6 @@ async function main(){
   const game=clipboard.add([],copied.gameStaff,{bases:{'Dreaming Quarterstaff':'Warstaff'}}).added[0];
   const actual=await run({...options,xml:equipped,market:{slot:'Weapon 1',audit:true,items:[mixed.raw,game.raw]}});
   const native=actual.market.candidates[1];
-  console.log('Native clipboard weapon',JSON.stringify({error:native.error,lines:native.lines,unsupported:native.unsupported,issues:native.issues,
-    inactive:native.inactiveBonded,level:native.output?.SkillLevel,fire:native.output?.FireResist,dps:native.output?.CombinedDPS,
-    referenceDPS:actual.market.candidates[0].output?.CombinedDPS}));
   const tested=actual.market.candidates[0];
   console.log('Idol + Perfect Storm',JSON.stringify({error:tested.error,lines:tested.lines,unsupported:tested.unsupported,issues:tested.issues,
     inactive:tested.inactiveBonded,level:tested.output?.SkillLevel,fire:tested.output?.FireResist,original:actual.market.baseline.FireResist}));
@@ -89,6 +86,17 @@ async function main(){
   const [partial]=core.rank([{item:{...mixed,base:tested.baseName},c:tested,market:actual.market}],'damage');
   assert.equal(partial.impact,null);
   assert.equal(partial.value,null);
+  // A copied weapon and the equivalent card must yield the same simulation.
+  assert.equal(native.baseName,game.base,native.error);
+  assert.deepEqual(native.lines,tested.lines);
+  assert.deepEqual(native.inactiveBonded,tested.inactiveBonded);
+  assert.deepEqual(native.unsupported.map(x=>x.toLowerCase()),tested.unsupported.map(x=>x.toLowerCase()));
+  assert.equal(core.inspect(game,native,actual.market).length,1);
+  for(const metric of ['CombinedDPS','SkillLevel','FireResist','ColdResist','LightningResist']){
+    assert.ok(Number.isFinite(native.output[metric]),metric);
+    assert.ok(Math.abs(native.output[metric]-tested.output[metric])<1e-6,metric);
+  }
+  console.log('Native clipboard weapon matched the Trade card, including rune effects and the unsupported implicit');
   const weapons=await run({...options,market:{slot:'Weapon 1',audit:true,models:[
     {name:'Pillar of the Caged God',baseType:'Long Quarterstaff'},
     {name:'Pillar of the Caged God',baseType:'Runeforged Long Quarterstaff'},
