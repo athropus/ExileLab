@@ -61,3 +61,16 @@ test('inconsistent totals, missing bonded line, guessed seventh mod or two cards
     aegis.replace('+161 para a classificação de precisão','+25 para Força'),aegis+'\n'+sinister])
     assert.throws(()=>parse(text));
 });
+test('three independent drafts, limited batch and native audit metadata',()=>{
+  const split=vm.runInNewContext(fs.readFileSync('market-capture.js','utf8')+'\nmarketCaptureBatch');
+  const batch=[sinister,aegis,striking].join('\n=== EXILELAB ===\n');
+  const cards=split(batch);
+  assert.equal(cards.length,3);
+  assert.throws(()=>split(batch+'\n=== EXILELAB ===\n'+aegis));
+  assert.throws(()=>split('x'.repeat(6001)));
+  const expected=parse(cards[2]).expected;
+  assert.equal(expected.sanctified,true);
+  assert.equal(expected.counts.rune,4);assert.equal(expected.counts.explicit,7);
+  assert.equal(expected.requirements.Dex,127);assert.equal(expected.requirements.Int,50);
+  assert.equal(parse(cards[0]).expected.requirements.Dex,104);
+});

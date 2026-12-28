@@ -175,7 +175,10 @@ Adds 9 to 23 Lightning Damage to Attacks
     assert.equal(await p.locator('#mkReview details[open]').count(),0);
     assert.equal(new URL(p.url()).hash,'');
     assert.ok(await p.locator('#mkApp').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-    console.log('PT-BR 3/3 native simulations:',(await p.locator('#mkResults article').allInnerTexts()).map(x=>x.slice(0,300)));
+    const diagnostics=await p.locator('#mkResults article').allTextContents();
+    console.log('PT-BR 3/3 native simulations:',diagnostics.map(x=>x.slice(0,820)));
+    assert.ok(diagnostics.every(x=>!x.includes('contagem de modificadores divergiram')));
+    assert.match(diagnostics.find(x=>x.includes('Striking Quarterstaff')),/efeitos vinculados inativos \(2\)/);
     const broken=staves[1].replace('Bastão Aegis','Bastão desconhecido');
     await p.goto(batchURL(5,[staves[0],broken,staves[2]]));
     await p.waitForSelector('#mkResults article:nth-of-type(2)',{timeout:42000});

@@ -1,7 +1,8 @@
 /* global shopNormalize, shopMobileMod, shopMobileItem, SHOP_MOBILE_BASES */
 // Each print has its own boundaries. Never stitch two different offers into a weapon.
 function marketCaptureBatch(text){
-  const cards=String(text||'').split(/\r?\n=== EXILELAB ===\r?\n/);
+  if(typeof text!=='string'||!text.trim())throw Error('O texto do anúncio está vazio.');
+  const cards=text.split(/\r?\n=== EXILELAB ===\r?\n/);
   if(cards.length>3||text.length>6000)throw Error('Selecione até três prints por comparação.');
   return cards;
 }
@@ -11,7 +12,7 @@ function captureRow(original){
     .replace(/^[|¦]+\s*|\s*[|¦]+$/g,'').replace(/\.$/,'').trim()
     .replace(/^(?:[ps$][0-9sa]\s+)?\+\s*p\d\s+|^[ps$]\s*[0-9sa]\s+/,'')
     .replace(/^\+\s+(\d)/,'+$1').replace(/\bclassificagao\b/g,'classificacao')
-    .replace(/\bfis(?:ii?c|icc)o\b/g,'fisico').replace(/ignigao$/,'ignicao')
+    .replace(/\bfii?sii?cc?o\b/g,'fisico').replace(/ignigao$/,'ignicao')
     .replace('habilidades de combate corpo','habilidades corpo')
     .replace(/^(\d+)% de aumento no dano fisico$/,'aumento de $1% no dano fisico')
     .replace(/^drena ([\d.,]+)% do dano fisico como (mana|vida)$/,'sanguessugas representam $1% do dano fisico em $2');
@@ -181,7 +182,14 @@ function readMarketCapture(text){
     ...sockets,'Implicits: '+(rune.length+Number(!!implicit)),...rune.map(x=>'{enchant}{rune}'+x),
     ...(implicit?['{implicit}'+implicit]:[]),...explicit,...(d.corrupted?['Corrupted']:[]),
     ...(d.sanctified?['Sanctified']:[])].join('\n');
-  return {raw,ice,warnings:[...warnings,...parsed.warnings],price,
+  // Audit the native reconstruction against the observed card before ranking.
+  const expected=base.aps?{
+    quality:d.quality,rarity:d.rarity.toUpperCase(),sockets:Math.max(0,sockets.length-1),
+    corrupted:d.corrupted,mirrored:false,sanctified:d.sanctified,
+    counts:{explicit:explicit.length,implicit:Number(!!implicit),rune:rune.length,enchant:0},
+    requirements:Object.fromEntries([...d.req.matchAll(/(\d+) (Dex|Int|Str)/g)].map(m=>[m[2],+m[1]]))
+  }:undefined;
+  return {raw,ice,warnings:[...warnings,...parsed.warnings],price,expected,
     estimatedQuality:rows.some(x=>/^(quality|qualidade):/.test(x))?null:d.quality};
 }
 if(typeof module==='object')module.exports=readMarketCapture;

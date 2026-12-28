@@ -184,7 +184,7 @@
     if(item.expected){
       const e=item.expected;
       if(['quality','rarity','sockets','corrupted','mirrored'].some(k=>(c[k]??(k==='sockets'?0:null))!==e[k])||
-        groups.some(k=>c.lines?.[k]!==e.counts[k]))errors.push('Propriedades ou contagem de modificadores divergiram no PoB2.');
+        (e.sanctified!==undefined&&e.sanctified!==c.sanctified)||groups.some(k=>c.lines?.[k]!==e.counts[k]))errors.push('Propriedades ou contagem de modificadores divergiram no PoB2.');
       for(const k of attrs)if(e.requirements[k]>o[k])errors.push('Requisito declarado de '+k+' acima do disponível.');
     }
     return [...new Set(errors)];

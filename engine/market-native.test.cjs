@@ -38,6 +38,29 @@ async function main(){
   assert.ok(w.corrupted && w.quality===20 && w.lines.rune===1, w.error||JSON.stringify([w.quality,w.corrupted,w.lines]));
   console.log("Native requirements", JSON.stringify(w.issues));
   assert.ok(w.issues.some(x=>x.includes("Tempest Flurry")),"Missing gem requirement failure");
+  // Give the test Monk permanent attributes outside the swapped weapon.
+  const equipped=xml.replace('<ItemSet id="1"', '<Item id="2">Rarity: RARE\nLab Ring\nGold Ring\nQuality: 0\nImplicits: 0\n+180 to Dexterity\n+180 to Intelligence</Item><ItemSet id="1"')
+    .replace('</ItemSet>', '<Slot name="Ring 2" itemId="2"/></ItemSet>');
+  const fs=require('node:fs'),page=fs.readFileSync('index.html','utf8');
+  const parse=require('node:vm').runInNewContext(page.slice(page.indexOf('function shopNormalize('),page.indexOf('function shopOfferFromText('))+
+    fs.readFileSync('market-capture.js','utf8')+'\nreadMarketCapture');
+  const captures=require('./market-staves.cjs').map(parse);
+  const audit=await run({...options,xml:equipped,market:{slot:'Weapon 1',audit:true,items:captures.map(x=>x.raw)}});
+  const results=audit.market.candidates;
+  console.log('Native Trade cards',JSON.stringify(results.map(x=>({base:x.baseName,error:x.error,level:x.output?.SkillLevel,
+    dps:x.output?.CombinedDPS,issues:x.issues,unsupported:x.unsupported,inactive:x.inactiveBonded,quality:x.quality,
+    sockets:x.sockets,rarity:x.rarity,sanctified:x.sanctified,counts:x.lines}))));
+  const core=require('../market-core.js');
+  for(const [i,candidate] of results.entries()){
+    const capture=captures[i];
+    const base=capture.raw.split('\n')[2];
+    assert.equal(candidate.baseName,base,candidate.error);
+    assert.ok(candidate.output.CombinedDPS>0);
+    assert.equal(candidate.output.SkillLevel,audit.market.baseline.SkillLevel+(i?4:0));
+    assert.deepEqual(core.inspect({...capture,base},candidate,audit.market),[]);
+  }
+  assert.equal(results[2].inactiveBonded.length,2);
+  assert.equal(results[2].sanctified,true);
   const weapons=await run({...options,market:{slot:'Weapon 1',audit:true,models:[
     {name:'Pillar of the Caged God',baseType:'Long Quarterstaff'},
     {name:'Pillar of the Caged God',baseType:'Runeforged Long Quarterstaff'},

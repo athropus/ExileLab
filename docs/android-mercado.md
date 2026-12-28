@@ -1,15 +1,32 @@
-# ExileLab para Android • prévia 0.2
+# ExileLab para Android • prévia 0.3
 
-## Comparar pelo print
+## Comparar de uma a três peças
 
-1. Se a assinatura de teste impedir a atualização, desinstale o app 0.1. Isso apaga a pesquisa salva no app. Mantenha o navegador e os dados do site.
-2. Abra o ExileLab pelo app e confira sua build na prévia. Se for preciso, faça login na Vercel e importe o XML uma vez.
-3. Tire um print de uma única peça incluindo nome, requisitos, afixos, preço e DPS. Compartilhe a imagem com o ExileLab ou use **Escolher print**.
-4. Confira o texto no aparelho e toque em **Comparar na minha build**. O navegador recebe o texto por fragmento de URL, remove o fragmento e envia o item normalizado e o XML ao motor do Lab. O resultado mostra o cenário da habilidade selecionada. Para anéis, a comparação começa no primeiro espaço. É possível escolher outro e recalcular.
+1. Na versão 0.2, guarde à parte o link da pesquisa que quiser preservar. As assinaturas das duas prévias são diferentes. Desinstale a 0.2 antes de instalar a 0.3. Mantenha os dados do navegador para preservar as builds.
+2. Abra o Lab no mesmo navegador do aparelho. Confira se a build do PoB2 está carregada na [prévia do mercado](https://exilelab-git-feat-mercado-pob2-rcc6.vercel.app/?lab_app=android). A Vercel pode solicitar login.
+3. Toque em **Escolher prints** ou compartilhe as imagens com o ExileLab. Use uma peça por imagem, com o nome, a base, os requisitos, os modificadores, o preço e o DPS visíveis. Escolha peças para a mesma posição. Pode usar a tela inteira.
+4. Revise o texto e toque em **Comparar na minha build**. Confira qual habilidade o Lab usou. Você pode mudar a habilidade ou a posição pelo painel de ajustes.
+5. Se uma leitura falhar no Lab, abra **Corrigir print**, ajuste o campo apontado ou escolha a base e toque em **Comparar de novo**. Os demais itens continuam disponíveis na mesma tela. Confira os requisitos e as limitações antes de comprar.
 
-O [leitor local](../android/src/Capture.java) usa ML Kit 16.0.1 empacotado. O APK dispensa permissão de internet e acesso amplo à galeria. O navegador precisa de rede. A imagem fica no aparelho. Confira se o texto está livre de informações pessoais. A codificação do fragmento é reversível. O app lembra apenas a pesquisa salva por confirmação.
+A taxa em ouro e a disponibilidade continuam no Trade. O DPS da arma ajuda a conferir a leitura. O ranking usa o cálculo da habilidade escolhida pelo PoB2. Uma peça que deixaria requisitos pendentes pode exibir DPS hipotético e fica fora do ranking. Efeitos vinculados inativos ficam separados dos modificadores ativos sem suporte.
 
-O [importador](../market-capture.js) aceita texto estruturado em inglês do PoB2 e reconhece um subconjunto de bastões raros em prints, incluindo Cajado dos Sonhos. Exige seis afixos para inferir raridade. Se o número do DPS estiver legível, pode estimar qualidade no Cajado dos Sonhos pela soma dos danos e velocidade. Sem confirmação usa 0% e avisa. A projeção não comprova preço, estoque, raridade ou exatidão da leitura. Modificadores desconhecidos interrompem o fluxo. Para tentar novamente, volte ao app e compartilhe um recorte mais nítido.
+## Leitura e limites
+
+O [leitor local](../android/src/Capture.java) usa ML Kit 16.0.1 empacotado. Procura a moldura do item raro, amplia o texto e tenta outra leitura quando faltam sinais do anúncio. As imagens são processadas em sequência. O app dispensa acesso amplo à galeria e permissão de internet. As imagens permanecem no aparelho. Confira se o texto está livre de informações pessoais.
+
+O lote tem até três textos e até 6.000 bytes UTF-8 no total. A prévia recebe o texto revisado no fragmento do link e o retira da barra de endereço. Essa codificação é reversível. A simulação envia os itens normalizados e o XML ao motor do Lab. Nenhuma compra é realizada.
+
+O [importador](../market-capture.js) aceita texto estruturado do PoB2 em inglês e um subconjunto de bastões raros. A prévia 0.3 inclui Bastão Sinistro, Bastão Aegis e Bastão de Ataque. Distingue o dano de relâmpago do cabeçalho do modificador local, preserva o implícito e reconhece o par de linhas de dano físico e precisão de um prefixo híbrido. Identifica também as runas de Saqawal e Farrul pelos respectivos pares de efeitos. Quando a qualidade está ausente, usa o único valor inteiro de 0% a 20% compatível com o DPS exibido para as bases cobertas, ou 0% se não for possível estimar. A qualidade simulada pode diferir da peça anunciada.
+
+O [teste Android 0.3](https://github.com/athropus/ExileLab/actions/runs/52284122776) usa imagens sintéticas no emulador. A galeria e as capturas de cada fabricante podem produzir resultados diferentes. Os [testes do comparador](../engine/market-capture.test.cjs) cobrem erros de leitura, modificadores quebrados em duas linhas, inconsistências e lotes. A prévia da web também executa [simulações nativas](../engine/market-native.test.cjs) e [testes de tela](../engine/market-browser.test.cjs).
+
+SHA-256 do APK 0.3
+
+`31096ae7b160918b6a1bbe1321f9eb6de106d7d2a11c818052e56a5dc2be99f1`
+
+---
+
+## Histórico da prévia 0.2
 
 [Compilação Android 0.2](https://github.com/athropus/ExileLab/actions/runs/52076877573) com Gradle 8.9, JDK 17 e SDK 35. O teste no emulador reconhece texto sintético e intercepta a abertura da aba. A validação no aparelho físico e com a galeria do fabricante segue pendente.
 

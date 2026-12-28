@@ -163,17 +163,25 @@ function M.compare(build, m)
       for key,name in pairs(skills) do
         if not active[key] then issues[#issues+1]="Habilidade perdida: "..name end
       end
-      local unsupported, lines = {}, {}
+      local unsupported, inactiveBonded, lines = {}, {}, {}
       for _,kind in ipairs({"rune","enchant","implicit","explicit","classRequirement"}) do
         local mods = item[kind.."ModLines"] or {}
         lines[kind]=#mods
         for _,line in ipairs(mods) do
-          if item:CheckModLineVariant(line) and (line.extra or line.unsupported or line.disabled or kind=="classRequirement") then
-            unsupported[#unsupported+1]=line.line or kind
+          if item:CheckModLineVariant(line) then
+            -- PoB2 Item:GetActiveModListForSlotNum records "all" only if rune
+            -- Bonded effects apply. The "idol" state never enables ordinary runes.
+            -- Do not change the calculation or suppress unsupported active lines.
+            if kind=="rune" and line.bonded and line.augmentType=="Rune" and applied.activeBondedState~="all" then
+              inactiveBonded[#inactiveBonded+1]=line.line
+            elseif line.extra or line.unsupported or line.disabled or kind=="classRequirement" then
+              unsupported[#unsupported+1]=line.line or kind
+            end
           end
         end
       end
       return {index=i,baseName=item.baseName,name=item.name,rarity=item.rarity,quality=item.quality,
+        inactiveBonded=inactiveBonded,sanctified=item.sanctified or false,
         sockets=item.itemSocketCount,corrupted=item.corrupted or false,mirrored=item.mirrored or false,
         requirements={level=item.requirements.level or 0},issues=issues,unsupported=unsupported,
         lines=lines,output=metrics(env),model=m.models and item:BuildRaw() or nil}

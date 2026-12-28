@@ -96,6 +96,10 @@
       (issues.length?'!':String(i+1).padStart(2,'0'))+'</span><div><b>'+esc(item.name)+'</b><small>'+esc(item.base)+'</small></div>'+
       '<div class="mk-price">'+(exact||p)+(exact&&item.price.currency!==q.currency?'<small>'+p+'</small>':'')+'</div></div>'+
       '<small>'+esc(context)+'</small>'+
+      (item.capture&&c.inactiveBonded?.length?
+        '<details><summary>Runas · efeitos vinculados inativos ('+c.inactiveBonded.length+')</summary>'+
+        '<p>O PoB2 aplicou os efeitos normais das runas. Esta build não ativa os seguintes efeitos vinculados.</p>'+
+        '<pre>'+esc(c.inactiveBonded.join('\n'))+'</pre></details>':'')+
       (item.ice?'<p>Somente a habilidade selecionada. Fragmentos de Gelo (nível '+item.ice+') contra inimigos congelados ficam fora do cálculo.</p>':'')+
       (issues.length?(item.capture?
         (o&&a.CombinedDPS>0&&o.CombinedDPS>0&&c.baseName===item.base?
@@ -178,7 +182,7 @@
             const parsed=readMarketCapture(text),item=identify(parsed.raw,catalog);
             if(!category(item.kind))throw Error('Base ausente no catálogo do PoB2. Confira a segunda linha.');
             return {item:{...item,capture:true,number:index+1,ice:parsed.ice,labelPrice:parsed.price,
-              estimatedQuality:parsed.estimatedQuality},warnings:parsed.warnings};
+              expected:parsed.expected,estimatedQuality:parsed.estimatedQuality},warnings:parsed.warnings};
           }catch(e){return {error:e.message}}
         });
       }
@@ -445,7 +449,7 @@
             const computed=ranked.filter(x=>x.c.output).length;
             const progress=drafts.length>1?computed+' de '+drafts.length+' peças simuladas':computed?'Comparação concluída':'Simulação indisponível';
             status(q.mode==='capture'?progress+(rejected.length?' · Corrija a leitura abaixo':'')+
-              (computed>ok?' · Confira as pendências':''):ok+' no ranking · '+(ranked.length-ok)+' para revisão · '+at+' de '+pool.length+' avaliados');
+              (ranked.length>ok?' · Confira as pendências':''):ok+' no ranking · '+(ranked.length-ok)+' para revisão · '+at+' de '+pool.length+' avaliados');
             area.innerHTML='<div class="mk-summary">'+esc(q.mode==='capture'?q.chosen.name+' · '+$('mkCurrent').textContent:caption)+'</div>'+(q.mode==='capture'?'':notes())+
               (q.mode==='unique'?'<small>Modelos teóricos ordenados por impacto. A seleção inicial prioriza as referências com mais observações.</small>':'')+
               ranked.map((x,i)=>card(x,i,q)).join('')+
