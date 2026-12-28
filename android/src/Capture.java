@@ -44,21 +44,76 @@ final class Capture {
         return b;
     }
 
-    // Small gold and coloured text on the dark item card benefits from contrast and scale.
-    static Bitmap prepare(Bitmap src){
-        int w=src.getWidth(),h=src.getHeight();
-        double scale=Math.min(Math.min(2.4,1600d/w),Math.sqrt(5200000d/(w*h)));
+    // The rare Trade card has two thin gold rules around its name. Ignore the
+    // browser toolbar and the picture above it, even when the page is scrolled.
+    static int[] heading(Bitmap src){
+        int w=src.getWidth(),h=src.getHeight(),last=-1;
+        int[] row=new int[w];
+        for(int y=0;y<h;y++){
+            src.getPixels(row,0,w,0,y,w,1);
+            int gold=0;
+            for(int i=0;i<48;i++){
+                int px=row[w*(6+i)/60];
+                int r=Color.red(px),g=Color.green(px),b=Color.blue(px);
+                if(r>95 && g>74 && r>=g && g*100>b*116 && r-b>35)gold++;
+            }
+            if(gold<33)continue;
+            if(last>=0 && y-last>=w*.072 && y-last<=w*.135 && h-y>w*.24)
+                return new int[]{last,y};
+            last=y;
+        }
+        return null;
+    }
+    static Bitmap prepare(Bitmap src){return prepare(src,true);}
+    static Bitmap prepare(Bitmap src,boolean focus){
+        int[] band=focus?heading(src):null;
+        int w=src.getWidth(),top=band==null?0:band[0]+1,h=src.getHeight()-top;
+        double scale=Math.min(Math.min(2.6,1720d/w),Math.sqrt(5000000d/(w*h)));
         int width=(int)(w*scale),height=(int)(h*scale);
         Bitmap dst=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(dst);
         Paint p=new Paint(Paint.FILTER_BITMAP_FLAG);
-        if(Color.red(src.getPixel(w/2,h/2))<125){
+        int dark=0;
+        for(int y=1;y<=5;y++)for(int x=1;x<=5;x++)
+            if(Color.green(src.getPixel(w*x/6,top+h*y/6))<125)dark++;
+        if(dark>=13 || band!=null){
+            float a=focus?-.72f:-1f, b=focus?313:330;
             p.setColorFilter(new ColorMatrixColorFilter(new float[]{
-                -1,-1,-1,0,330, -1,-1,-1,0,330, -1,-1,-1,0,330, 0,0,0,1,0
+                a,a,a,0,b, a,a,a,0,b, a,a,a,0,b, 0,0,0,1,0
             }));
         }
-        canvas.drawBitmap(src,null,new Rect(0,0,width,height),p);
+        canvas.drawBitmap(src,new Rect(0,top,w,top+h),new Rect(0,0,width,height),p);
+        if(band!=null){
+            // Hide the jewels either side of the title only. Keep every affix and tier.
+            Paint white=new Paint(); white.setColor(Color.WHITE);
+            int bottom=(int)((band[1]-top)*scale);
+            canvas.drawRect(0,0,width*.11f,bottom,white);
+            canvas.drawRect(width*.89f,0,width,bottom,white);
+        }
         return dst;
+    }
+
+    static void read(Bitmap original, Consumer<String> callback){
+        attempt(original,true,"",callback);
+    }
+    // Process one bitmap at a time. A second, full-page pass rescues a missed
+    // heading or small print without merging lines from two different cards.
+    private static void attempt(Bitmap original, boolean focus, String previous, Consumer<String> callback){
+        new Thread(()->{
+            try{
+                Bitmap prepared=prepare(original,focus);
+                recognize(prepared,text->{
+                    prepared.recycle();
+                    int score=CardText.score(text);
+                    if(focus && score<34){attempt(original,false,text,callback);return;}
+                    original.recycle();
+                    callback.accept(score>=CardText.score(previous)?text:previous);
+                });
+            }catch(RuntimeException ex){
+                original.recycle();
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(()->callback.accept(previous));
+            }
+        }).start();
     }
 
     static void recognize(Bitmap b,Consumer<String> callback){
@@ -82,22 +137,8 @@ final class Capture {
                 for(Text.Line l:row)s.append(l.getText()).append(" ");
                 rows.add(s.toString().trim());
             }
-            callback.accept(card(rows));
+            callback.accept(CardText.select(rows));
         });
     }
 
-    // Trim navigation and account details. No unrecognised image is relayed automatically.
-    static String card(List<String> lines){
-        int start=-1,end=lines.size();
-        for(int i=0;i<lines.size();i++){
-            String t=lines.get(i).toLowerCase(Locale.ROOT);
-            if(t.matches(".*(danos? f.sicos?|physical damage|chance de acerto cr.tico|critical hit chance|item level|n.vel do item).*") && start<0)
-                start=Math.max(0,i-5);
-            if(start>=0&&t.matches(".*(pre.o desejado|asking price|~?\\s*b\\s*/\\s*o\\b|\\bdps\\s*:).*")){
-                end=Math.min(i+2,lines.size());break;
-            }
-        }
-        if(start<0)return "";
-        return String.join("\n",lines.subList(start,end));
-    }
 }

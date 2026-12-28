@@ -96,8 +96,34 @@ public final class TabTest extends Instrumentation {
             Activity item=startActivitySync(share.putExtra(Intent.EXTRA_TEXT,raw));
             tap(item,"Comparar na minha build");
             checkTab(Capture.link(raw));
+            android.graphics.Bitmap screen=android.graphics.Bitmap.createBitmap(720,1420,android.graphics.Bitmap.Config.ARGB_8888);
+            canvas=new android.graphics.Canvas(screen);
+            canvas.drawColor(0xff101010);
+            pen.setColor(0xffdfba69);
+            canvas.drawRect(0,400,720,404,pen);
+            canvas.drawRect(0,470,720,474,pen);
+            pen.setTextAlign(android.graphics.Paint.Align.CENTER);pen.setTextSize(26);
+            canvas.drawText("Teste Solar",360,431,pen);
+            canvas.drawText("Bastão Aegis",360,461,pen);
+            pen.setColor(0xffbbbbff);pen.setTextSize(22);
+            y=516;
+            for(String line:new String[]{"Danos físicos : 110-181","Dano de relâmpago : 1-268",
+                "Chance de Acerto Crítico : 10,00%","Ataques por segundo : 1,60","Nível do item : 81",
+                "Solicitar: Nível 79, 127 Dex, 50 Int","+13% de chance de bloqueio","~b/o 1 Divino",
+                "DPS : 494.4","Taxa: 20","Private#0000"}){
+                canvas.drawText(line,360,y,pen);y+=38;
+            }
+            if(!java.util.Arrays.equals(Capture.heading(screen),new int[]{403,470}))throw new AssertionError("Missed header");
+            Capture.read(screen,resultText::offer);
+            String pt=resultText.poll(45,TimeUnit.SECONDS);
+            if(pt==null||!pt.contains("110")||!pt.contains("268")||pt.contains("Private"))throw new AssertionError("PT card: "+pt);
+            System.out.println("Portuguese test card: "+pt);
+            String batch=String.join(CardText.NEXT,raw,pt,raw);
+            Activity multi=startActivitySync(share.putExtra(Intent.EXTRA_TEXT,batch));
+            tap(multi,"Comparar na minha build");
+            checkTab(Capture.link(batch));
             if (!pending.isEmpty()) throw new AssertionError("Unrequested tab");
-            result.putString("stream","EXILELAB_ANDROID_OK: launch, deep link, share, save, reopen, return, clear, OCR, item");
+            result.putString("stream","EXILELAB_ANDROID_OK: launch, deep link, share, save, reopen, return, clear, OCR, item, PT card, batch");
             finish(Activity.RESULT_OK,result);
         } catch(Throwable e) {
             result.putString("stream","FAILED: "+android.util.Log.getStackTraceString(e));

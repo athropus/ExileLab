@@ -13,6 +13,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.net.Uri;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Date;
 import java.text.SimpleDateFormat;
 import java.util.Locale;
@@ -21,46 +24,77 @@ public final class MainActivity extends Activity {
     private static final int INK=0xff101113, PAPER=0xfff6efdf, GOLD=0xffe5c386, MUTED=0xffc3bbb0;
     private SharedPreferences prefs;
     private Search incoming;
-    private String draft;
+    private final List<String> drafts=new ArrayList<>();
+    private final List<Integer> failed=new ArrayList<>();
     private boolean reading;
-    private void read(android.net.Uri uri){
-        reading=true; render();
+    private String progress="",problem="";
+    private void pick(){
+        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),42);
+    }
+    private void read(Intent data){
+        List<Uri> uris=new ArrayList<>();
+        if(data.getClipData()!=null){
+            for(int i=0;i<Math.min(4,data.getClipData().getItemCount());i++)
+                uris.add(data.getClipData().getItemAt(i).getUri());
+        }else if(Intent.ACTION_SEND_MULTIPLE.equals(data.getAction())){
+            ArrayList<?> files=data.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if(files!=null)for(Object file:files){
+                if(file instanceof Uri)uris.add((Uri)file);
+                if(uris.size()>3)break;
+            }
+        }else{
+            Object file=Intent.ACTION_SEND.equals(data.getAction())?data.getParcelableExtra(Intent.EXTRA_STREAM):data.getData();
+            if(file instanceof Uri)uris.add((Uri)file);
+        }
+        failed.clear();
+        problem="";
+        if(uris.isEmpty() || uris.size()>3){
+            problem="Escolha de 1 a 3 imagens, com uma peça por print.";
+            render();return;
+        }
+        drafts.clear();reading=true;
+        next(uris,0);
+    }
+    private void next(List<Uri> uris,int index){
+        if(isDestroyed()||isFinishing())return;
+        if(index==uris.size()){
+            reading=false;
+            if(drafts.isEmpty())problem="Não encontrei os dados da arma. Inclua o nome e a lista de atributos. Você pode usar a tela inteira.";
+            else if(!failed.isEmpty())problem="Sem leitura no print "+failed+". Você pode comparar as outras peças.";
+            render();return;
+        }
+        progress="Lendo print "+(index+1)+" de "+uris.size()+" no aparelho…";
+        render();
         new Thread(()->{
             try{
-                android.graphics.Bitmap b=Capture.prepare(Capture.decode(getContentResolver(),uri));
-                runOnUiThread(()->{
-                    if(isDestroyed()||isFinishing())return;
-                    try{ Capture.recognize(b,this::review); }
-                    catch(RuntimeException ex){review("");}
+                Capture.read(Capture.decode(getContentResolver(),uris.get(index)),value->{
+                    if(value.length()>=30&&value.length()<=6000)drafts.add(value);
+                    else failed.add(index+1);
+                    next(uris,index+1);
                 });
-            }catch(Exception ex){runOnUiThread(()->review(""));}
+            }catch(Exception ex){
+                runOnUiThread(()->{failed.add(index+1);next(uris,index+1);});
+            }
         }).start();
-    }
-    private void review(String s){
-        if(isDestroyed()||isFinishing())return;
-        reading=false;
-        if(s.length()<30||s.length()>6000){
-            Toast.makeText(this,"Recorte uma peça inteira, do nome ao preço, e tente novamente.",Toast.LENGTH_LONG).show();
-        }else draft=s;
-        render();
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
-        if(code==42&&result==RESULT_OK&&data!=null)read(data.getData());
+        if(code==42&&result==RESULT_OK&&data!=null)read(data);
     }
 
     @Override public void onCreate(Bundle restored) {
         super.onCreate(restored);
         prefs=getSharedPreferences("trade", MODE_PRIVATE);
-        if (Intent.ACTION_SEND.equals(getIntent().getAction())) {
+        if (Intent.ACTION_SEND.equals(getIntent().getAction()) || Intent.ACTION_SEND_MULTIPLE.equals(getIntent().getAction())) {
             if(String.valueOf(getIntent().getType()).startsWith("image/")){
-                Object uri=getIntent().getParcelableExtra(Intent.EXTRA_STREAM);
-                read(uri instanceof android.net.Uri?(android.net.Uri)uri:null);return;
+                read(getIntent());return;
             }
             String text=getIntent().getStringExtra(Intent.EXTRA_TEXT);
             incoming=Search.read(text == null ? null : text.trim());
             if(incoming==null&&text!=null&&text.length()<=6000&&text.contains("\n")){
-                review(text.trim());return;
+                drafts.add(text.trim());render();return;
             }
             if (incoming==null) Toast.makeText(this,
                 "Compartilhe o link de uma pesquisa oficial do Trade de PoE2.",Toast.LENGTH_LONG).show();
@@ -70,7 +104,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRestart() {
         super.onRestart();
-        if (incoming == null && draft==null && !reading) render();
+        if (incoming == null && drafts.isEmpty() && !reading) render();
     }
 
     private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
@@ -100,7 +134,7 @@ public final class MainActivity extends Activity {
 
     private void dismissShare() {
         setIntent(new Intent(Intent.ACTION_MAIN));
-        incoming=null;draft=null;
+        incoming=null;drafts.clear();failed.clear();problem="";
         render();
     }
 
@@ -118,19 +152,36 @@ public final class MainActivity extends Activity {
         TextView brand=label(body,"◆   E X I L E L A B     /     P O E  2",GOLD,13,4);
         brand.setTypeface(Typeface.DEFAULT_BOLD);
         label(body,"Mercado",PAPER,36,15).setTypeface(Typeface.SERIF);
-        label(body,"Escolha o equipamento e o orçamento no Lab. Abra o Trade com os filtros da sua build.",MUTED,16,8);
+        if(!problem.isEmpty())label(body,problem,GOLD,16,15);
         if(reading){
-            label(body,"Lendo o print no aparelho…",GOLD,18,18);
-        }else if(draft!=null){
-            label(body,"Confira nome e números. Ao comparar, o texto vai ao Lab no navegador. A imagem fica no aparelho.",GOLD,16,16);
-            android.widget.EditText edit=new android.widget.EditText(this);
-            edit.setText(draft);edit.setTextColor(PAPER);edit.setTextSize(14);
-            edit.setMaxLines(14);edit.setSaveEnabled(false);body.addView(edit);
+            label(body,progress,GOLD,18,18);
+        }else if(!drafts.isEmpty()){
+            label(body,"Confira a leitura. Só o texto segue para o Lab. As imagens ficam no celular.",MUTED,15,12);
+            List<android.widget.EditText> edits=new ArrayList<>();
+            for(int i=0;i<drafts.size();i++){
+                String text=drafts.get(i);
+                label(body,(i+1)+"  ·  "+text.split("\n",2)[0],GOLD,16,14);
+                android.widget.EditText edit=new android.widget.EditText(this);
+                edit.setText(text);edit.setTextColor(PAPER);edit.setTextSize(14);
+                edit.setMaxLines(drafts.size()>1?4:12);
+                edit.setSaveEnabled(false);
+                edit.setHorizontallyScrolling(false);
+                edit.setOnTouchListener((v,event)->{
+                    v.getParent().requestDisallowInterceptTouchEvent(v.canScrollVertically(-1)||v.canScrollVertically(1));
+                    return false;
+                });
+                body.addView(edit);edits.add(edit);
+            }
             button(body,"Comparar na minha build",true,v->{
-                draft=edit.getText().toString();
-                try{Tab.open(this,Capture.link(draft));}
-                catch(IllegalArgumentException ex){Toast.makeText(this,"Use o texto de uma peça completa.",Toast.LENGTH_LONG).show();}
+                List<String> texts=new ArrayList<>();
+                for(android.widget.EditText edit:edits){
+                    String part=edit.getText().toString().trim();
+                    if(!part.isEmpty())texts.add(part);
+                }
+                try{Tab.open(this,Capture.link(String.join(CardText.NEXT,texts)));}
+                catch(IllegalArgumentException ex){Toast.makeText(this,"Confira o texto ou compare menos peças de uma vez.",Toast.LENGTH_LONG).show();}
             });
+            button(body,"Escolher outros prints",false,v->pick());
             button(body,"Descartar",false,v->dismissShare());
         }else if (incoming!=null) {
             Search candidate=incoming;
@@ -143,7 +194,9 @@ public final class MainActivity extends Activity {
             });
             button(body,"Descartar",false,v->dismissShare());
         } else {
-            button(body,"Abrir ExileLab",true,v->Tab.open(this,Search.LAB));
+            label(body,"Escolha até 3 prints do Trade para comparar com o equipamento da sua build. Use uma peça por imagem, com o nome e os atributos visíveis.",PAPER,16,12);
+            button(body,"Escolher prints",true,v->pick());
+            button(body,"Abrir ExileLab",false,v->Tab.open(this,Search.LAB));
             label(body,"A prévia pode pedir login da Vercel. Use o mesmo navegador para manter suas builds.",MUTED,13,8);
             Search saved=Search.read(prefs.getString("search",null));
             LinearLayout box=new LinearLayout(this);
@@ -163,14 +216,11 @@ public final class MainActivity extends Activity {
                 button(box,"Remover pesquisa",false,v->{prefs.edit().clear().apply();render();});
             }
         }
-        if(!reading&&draft==null){
-            label(body,"Comparar uma peça",GOLD,17,20);
-            label(body,"Compartilhe o print do anúncio com o ExileLab ou escolha uma imagem. Inclua do nome ao preço. O link guarda só a pesquisa.",PAPER,15,6);
-            button(body,"Escolher print",false,v->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),42));
+        if(!reading&&drafts.isEmpty()){
+            if(incoming!=null)button(body,"Escolher prints",false,v->pick());
+            label(body,"Compartilhe uma imagem para comparar a peça ou o link para guardar a busca.",MUTED,15,14);
         }
-        label(body,"Feche a aba do Trade para voltar ao Lab. O navegador controla o login. A pesquisa não transfere os anúncios para o simulador.",MUTED,15,7);
-        label(body,"PRÉVIA   ·   0.2",0xffb09976,12,28).setGravity(Gravity.CENTER);
+        label(body,"PRÉVIA   ·   0.3",0xffb09976,12,28).setGravity(Gravity.CENTER);
         setContentView(scroll);
     }
 }
