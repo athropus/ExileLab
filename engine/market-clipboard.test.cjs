@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
-const {ring,staff}=require('./market-copy.cjs'),examples=require('./market-staves.cjs');
+const {ring,staff,gameStaff}=require('./market-copy.cjs'),examples=require('./market-staves.cjs');
 const page=fs.readFileSync('index.html','utf8');
 const clipboard=vm.runInNewContext(page.slice(page.indexOf('function shopNormalize('),page.indexOf('function shopOfferFromText('))+
   fs.readFileSync('market-capture.js','utf8')+fs.readFileSync('market-clipboard.js','utf8')+'\nExileClipboard');
@@ -62,4 +62,18 @@ test('clipboard: three PT-BR listings plus mixed English idol and rune',()=>{
   assert.equal(x.raw.match(/\{rune\}/g).length,6);
   assert.equal(x.labelPrice,'350 divine');
   assert.equal(add([],staff.replace('Bonded: -20% to Chaos Resistance','')).added.length,0);
+});
+
+test('clipboard: native English quarterstaff keeps the implicit and sockets, ignores standalone Trade note',()=>{
+  const list=[];
+  assert.equal(add(list,gameStaff).notes.length,0);
+  const item=list[0];
+  assert.equal(item.base,'Dreaming Quarterstaff');
+  assert.equal(item.raw.match(/\(rune\)/g).length,6);
+  assert.match(item.raw,/50% increased Broken Stance Magnitude \(implicit\)/);
+  assert.match(item.raw,/\+5 to Level of all Melee Skills/);
+  assert.equal(item.labelPrice,'350 divine');
+  assert.doesNotMatch(item.raw,/Note|divine/);
+  assert.match(add(list,gameStaff.split('Note:')[0]).notes[0],/já está/);
+  assert.equal(list.length,1);
 });

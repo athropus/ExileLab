@@ -51,7 +51,7 @@ async function test(){
     async function visual(label){
       if(!process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes('[ui-check]')||process.env.VERCEL_ENV!=='preview')return;
       const jpeg=await p.screenshot({type:'jpeg',quality:55});
-      jpeg.toString('base64').match(/.{1,2600}/g).forEach((part,i)=>console.log('test-ui:'+label+':'+i+':'+part));
+      jpeg.toString('base64').match(/.{1,1536}/g).forEach((part,i)=>console.log('test-ui:'+label+':'+i+':'+part));
     }
     async function fits(ids){
       const sizes=await p.evaluate(list=>list.flatMap(id=>{
@@ -66,6 +66,7 @@ async function test(){
     }
     await visual('dashboard');
     await p.click('[data-tab="Laboratório"]');
+    await visual('lab');
     await p.waitForSelector('#battleEntry');
     assert.ok(await p.isVisible('#autoBattleEntry')&&await p.isVisible('#phaseEntry'));
     assert.ok(!await p.isVisible('#scanHistory'));
@@ -88,6 +89,7 @@ async function test(){
       await p.setViewportSize({width,height:850});
       await fits(['modal','mkApp','mkForm','mkCopies','mkBuild']);
     }
+    await p.click('[data-choose="0"]'); // clear the inline rejection from the previous paste
     await visual('copy');
     await p.locator('#mkPaste').press('Control+Enter');
     await p.waitForSelector('#mkResults article:nth-of-type(2)',{timeout:42000});
@@ -107,9 +109,14 @@ async function test(){
     await p.click('[data-choose="0"]');await p.selectOption('#mkSlot','Ring 2');
     await paste(copy.ring.replace('Dawn Band','Second Ring'));
     assert.equal(await p.inputValue('#mkSlot'),'Ring 2');
+    await p.selectOption('#mkGoal','damage');await p.selectOption('#mkSet','2');
     await p.keyboard.press('Escape');await p.waitForSelector('dialog',{state:'hidden'});
     await p.click('#wMarket');await p.waitForSelector('#mkPaste');
     assert.equal(await p.locator('#mkCopies [data-choose]').count(),3);
+    assert.equal(await p.inputValue('#mkSlot'),'Ring 2');
+    assert.equal(await p.inputValue('#mkGoal'),'damage');
+    assert.equal(await p.inputValue('#mkSet'),'2');
+    await p.selectOption('#mkGoal','balanced');
     await p.click('#mkClear');
     assert.ok(await p.isDisabled('#mkSearch'));
     await p.click('[data-source="guided"]');

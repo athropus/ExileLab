@@ -39,4 +39,16 @@ P1 138% increased Elemental Damage with Attacks
 S2 24% increased Attack Speed
 ~b/o 350 divine
 DPS: 815.19 Physical DPS: 237.51 Elemental DPS: 577.68`;
-module.exports={ring,staff};
+// Same weapon as standard English clipboard text with native suffixes.
+const gameStaff=[
+  'Item Class: Quarterstaves','Rarity: Rare','Test Pole','Dreaming Quarterstaff','--------',
+  'Quarterstaff','Quality: +20% (augmented)','Physical Damage: 116-157 (augmented)',
+  'Elemental Damage: 118-179, 15-352 (augmented)','Critical Hit Chance: 0.00%',
+  'Attacks per Second: 1.74 (augmented)','--------','Requires: Level 78, 127 Dex, 50 Int',
+  '--------','Sockets: S S','--------','Item Level: 82','--------',
+  ...staff.split('\n').slice(10,16).map(x=>x+' (rune)'),
+  '--------','50% increased Broken Stance Magnitude (implicit)','--------',
+  ...staff.split('\n').slice(17,23).map(x=>x.slice(3)),
+  '--------','Note: ~b/o 350 divine'
+].join('\n');
+module.exports={ring,staff,gameStaff};

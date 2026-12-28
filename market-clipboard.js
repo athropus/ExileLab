@@ -37,10 +37,13 @@ const ExileClipboard=(()=>{
     for(const line of lines){
       const price=line.match(/^(?:(?:note|nota):\s*)?(?:~(?:b\/o|price)\s+|(?:price|preço):\s*)(\d+(?:[.,]\d+)?(?:\/\d+)?)\s+([\p{L} -]{1,45})$/iu);
       if(price){labelPrice=price[1].replace('.',',')+' '+price[2];continue}
-      if(/^https?:\/\/(?:www\.)?pathofexile\.com\/trade2\//i.test(line))continue;
+      if(/^https?:\/\/(?:(?:br|www)\.)?pathofexile\.com\/trade2\//i.test(line))continue;
+      if(/^https?:\/\//i.test(line))throw Error('Copie apenas a peça, sem endereços externos.');
       clean.push(line);
     }
     if(heading.test(clean[0]))clean.shift();
+    while(clean.length&&rule.test(clean.at(-1)))clean.pop();
+    if(rarity.test(clean[0])&&rule.test(clean[1]))clean.splice(1,1);
     if(!clean.length)throw Error('Copie a peça inteira, incluindo a raridade e os atributos.');
     const native=clean[0].match(/^Rarity:\s*(normal|magic|rare|unique|relic)$/i);
     let parsed;
@@ -74,13 +77,14 @@ const ExileClipboard=(()=>{
   }
   function add(items,text,catalog){
     const notes=[],added=[];
+    let priceUpdated=false;
     for(const [i,lines] of split(text).entries()){
       try{
         const item=read(lines,catalog);
         const old=items.find(x=>x.raw===item.raw);
         if(old){
           if(item.labelPrice&&item.labelPrice!==old.labelPrice){
-            old.labelPrice=item.labelPrice;notes.push('Preço atualizado para '+old.name+'.');
+            old.labelPrice=item.labelPrice;priceUpdated=true;notes.push('Preço atualizado para '+old.name+'.');
           }else notes.push(old.name+' já está na lista.');
           continue;
         }
@@ -89,7 +93,7 @@ const ExileClipboard=(()=>{
         added.push(item);
       }catch(e){notes.push('Item '+(i+1)+' · '+e.message)}
     }
-    return {notes,added};
+    return {notes,added,priceUpdated};
   }
   return {add,limit};
 })();

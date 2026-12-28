@@ -141,7 +141,7 @@
  function gearColumn(b){return '<aside class="i-gear-column" id="iGearColumn">'+dollHtml(b,false)+((state.goal!==b&&(state.goal||planCompatible(b)))?dollHtml(b,true):'')+'<small class="i-art-credit">Artes do jogo: Grinding Gear Games · catálogo <a href="https://github.com/pobredux/poe-art" target="_blank" rel="noopener noreferrer">poe-art</a> · fallback PoE2DB. Símbolo = arte não identificada.</small></aside>'}
  function bindDolls(b){const root=$('iGearColumn');if(!root)return;root.querySelectorAll('[data-i-gear]').forEach(el=>el.onclick=()=>{const d=dollData(b,el.dataset.iGoal==='1').find(x=>x.slot===el.dataset.iGear);if(d)itemDetail(d.item,d.slot,d.spec,b)});bindArt(root);if($('iChestCompare'))$('iChestCompare').onclick=()=>openExileMarket('Body Armour')}
  function renderItemRows(b){if(!b)return;for(const el of document.querySelectorAll('[data-item]')){const item=b.equipment[Number(el.dataset.item)];if(!item)continue;const art=artFor(item),glyph=slots.find(s=>s[0]===item.slot)?.[3]||'◇',icon=el.querySelector('.itemicon');if(icon)icon.innerHTML=itemImg(art,itemName(item),glyph);el.onclick=()=>{itemDetail(item,item.slot,null,b);if(selected!=='actual'){const btn=document.createElement('button');btn.className='wide';btn.textContent='Testar substituição';btn.onclick=()=>editModal(item.slot);$('modalBody').append(btn)}}}bindArt($('content'))}
- function metricCards(b){const group=calcGroups(b).find(g=>g.id===+b.character?.mainSocketGroup),regen=stat(b,'ManaRegenRecovery'),cost=stat(b,'ManaPerSecondCost'),sp=stat(b,'SpiritUnreserved'),total=stat(b,'Spirit');const m=(label,val,caption,symbol)=>'<div class="i-stat"><span class="i-stat-icon" aria-hidden="true">'+symbol+'</span><div><small>'+esc(label)+'</small><strong>'+esc(fmt(val))+'</strong><small>'+esc(caption)+'</small></div></div>';return '<div class="i-stats">'+m((group?.name||'Habilidade principal')+' · DPS',stat(b,'TotalDPS'),'PoB2 · configuração importada','✦')+m('Energy Shield',stat(b,'EnergyShield'),'Vida: '+fmt(stat(b,'Life')),'◈')+m('Mana',stat(b,'Mana'),num(cost)&&num(regen)?fmt(regen-cost)+'/s · só regen.':'Consulte o motor para sustain','◉')+'<div class="i-stat i-resists"><div><small>Resistências elementais</small><div class="i-resist-values">'+[['FireResist','Fogo','fire'],['ColdResist','Gelo','cold'],['LightningResist','Raio','lightning']].map(([k,l,c])=>'<span class="'+c+'" title="'+l+'">'+esc(fmt(stat(b,k)))+(stat(b,k)==null?'':'%')+'</span>').join('')+'</div><small>Objetivo · 75% cada</small></div></div>'+m('Spirit livre',sp,total==null?'Snapshot do PoB2':fmt(total)+' total'+(sp==null?'':' · '+fmt(total-sp)+' reservado'),'✧')+'</div>'}
+ function metricCards(b){const group=calcGroups(b).find(g=>g.id===+b.character?.mainSocketGroup),regen=stat(b,'ManaRegenRecovery'),cost=stat(b,'ManaPerSecondCost'),sp=stat(b,'SpiritUnreserved'),total=stat(b,'Spirit');const m=(label,val,caption,symbol)=>'<div class="i-stat"><span class="i-stat-icon" aria-hidden="true">'+symbol+'</span><div><small>'+esc(label)+'</small><strong>'+esc(fmt(val))+'</strong><small>'+esc(caption)+'</small></div></div>';return '<div class="i-stats">'+m((group?.name||'Habilidade principal')+' · DPS',stat(b,'TotalDPS'),'PoB2 · configuração importada','✦')+m('Energy Shield',stat(b,'EnergyShield'),'Vida: '+fmt(stat(b,'Life')),'◈')+m('Mana',stat(b,'Mana'),num(cost)&&num(regen)?fmt(regen-cost)+'/s após o custo':'Ver custo na simulação','◉')+'<div class="i-stat i-resists"><div><small>Resistências elementais</small><div class="i-resist-values">'+[['FireResist','Fogo','fire'],['ColdResist','Gelo','cold'],['LightningResist','Raio','lightning']].map(([k,l,c])=>'<span class="'+c+'" title="'+l+'"><small>'+l+'</small>'+esc(fmt(stat(b,k)))+(stat(b,k)==null?'':'%')+'</span>').join('')+'</div></div></div>'+m('Spirit livre',sp,total==null?'Snapshot do PoB2':fmt(total)+' total'+(sp==null?'':' · '+fmt(total-sp)+' reservado'),'✧')+'</div>'}
  function goalsHtml(b){const vals=[['EnergyShield','Energy Shield',4000],['FireResist','Fogo',75],['ColdResist','Gelo',75],['LightningResist','Raio',75]];return '<section class="panel i-goals"><h2>Metas para o endgame</h2><div class="i-goal-grid">'+vals.map(([k,l,max])=>{let v=stat(b,k);return '<div><div class="row space"><small>'+l+'</small><b>'+esc(fmt(v))+' / '+fmt(max)+(k.endsWith('Resist')?'%':'')+'</b></div><div class="i-bar"><i style="width:'+Math.max(0,Math.min(100,(v||0)/max*100))+'%"></i></div></div>'}).join('')+'</div></section><section class="panel i-combat"><h2>Combate e simulação</h2><div class="row"><button id="iCombat">Calcular habilidade</button><button id="iArena">Ver todas as arenas</button></div></section>'}
  function routeOutput(s){if(!s)return '<p class="muted">Calcule o ganho desta rota com o motor PoB2.</p>';const a=s.baseline,z=s.after;if(!a||!z)return '<p class="notice">Resposta sem comparação válida.</p>';const expected=plan().filter(id=>!idsOf(selectedBuild()).has(id)),actual=(s.passive?.added||[]).map(n=>n.id),same=expected.length===actual.length&&expected.every(id=>actual.includes(id));return '<div class="i-route-delta">'+[['EnergyShield','Energy Shield'],['ManaRegenRecovery','Regen. de mana/s'],['ManaPerSecondCost','Custo de mana/s'],['TotalDPS','DPS da habilidade']].map(([k,l])=>'<div><span>'+l+'</span><b>'+fmtDelta(num(a[k])&&num(z[k])?z[k]-a[k]:null)+'</b></div>').join('')+'</div><small>'+esc(s.passive?.netPoints!=null?s.passive.netPoints+' pontos · PoB2 nativo':'Resultado do PoB2 · mesma configuração')+'</small>'+(same?'':'<p class="notice">O caminho nativo calculado difere do destaque. Confira os nós efetivamente alocados.</p>')+'<details><summary>Nós calculados e alertas</summary><ul>'+((s.passive?.added||[]).map(n=>'<li>'+esc(n.name)+' · #'+esc(n.id)+'</li>').join('')||'<li>Nenhum ponto novo.</li>')+'</ul>'+((s.warnings||[]).map(w=>'<p class="muted">'+esc(w)+'</p>').join(''))+'</details>'}
  function updateRouteResult(){const el=$('wRouteResult');if(!el)return;el.innerHTML=(routeNotice?'<p class="notice">'+esc(routeNotice)+'</p>':'')+routeOutput(routeResult);const button=$('wRouteCalc');if(button){button.disabled=routeBusy||!shopEligible(selectedBuild())||!planCompatible(selectedBuild());button.textContent=routeBusy?'Calculando…':'Simular rota no PoB2'}}
@@ -159,7 +159,7 @@
    '<div class="w-tree-tools"><button id="wFull">Visão completa</button><button id="wFocus">Minha árvore</button><button id="wRouteFocus">Ver rota</button><button id="wZoomIn" aria-label="Aproximar">＋</button><button id="wZoomOut" aria-label="Afastar">−</button><button id="wPan" aria-pressed="false">Mover no toque</button><button id="wExpand" aria-label="Expandir árvore">⛶</button><input id="wSearch" type="search" placeholder="Buscar passiva / ID" aria-label="Buscar passiva" style="max-width:220px"><button id="wSearchGo">Buscar</button></div>'+
    '<div class="w-legend"><span><i style="background:'+color.allocated+'"></i>Alocado</span><span><i style="background:'+color.route+'"></i>Rota selecionada</span><span><i style="background:'+color.future+'"></i>Caminho até CI</span><span><i style="background:'+color.normal+'"></i>Disponível</span></div>'+
    '<div class="w-canvas-wrap"><canvas class="w-tree-canvas" id="wCanvas" aria-label="Mapa da árvore de passivas"></canvas></div><div class="w-node-detail" id="wNodeDetail" role="status">Carregando catálogo de passivas…</div>'+
-   '<small>Dados: <a href="https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2" target="_blank" rel="noopener">Path of Building Community</a> · <a href="/pob-license.md" target="_blank" rel="noopener">licença</a>. As conexões são do motor; os segmentos são representados por linhas retas.</small></section><section class="panel i-route"><div class="i-panel-heading"><div><h2>Próximas passivas</h2><small>'+(b?'Planejamento para o nível '+(Number(b.character?.level||0)+5):'Importe sua build')+'</small></div><span class="tag">5</span></div>'+routeHtml(b)+'</section>';
+   '<small>Dados: <a href="https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2" target="_blank" rel="noopener">Path of Building Community</a> · <a href="/pob-license.md" target="_blank" rel="noopener">licença</a>. As conexões são do motor; os segmentos são representados por linhas retas.</small></section><section class="panel i-route"><div class="i-panel-heading"><div><h2>Próximas passivas</h2><small id="wRouteLabel">Rota do Monge</small></div><span class="tag" id="wRouteCount"></span></div>'+routeHtml(b)+'</section>';
  }
  function graph(canvas,data,b){
   const allocated=idsOf(b),compatible=planCompatible(b),asc=b?.character?.ascendClassName||'';
@@ -252,6 +252,10 @@
   function display(id){const n=data.byId.get(id);if(!n)return;chosen=id;detail.innerHTML=(comparing&&changes.has(id)?changes.get(id).label+' · ':'')+'<b>'+esc(n.name)+'</b> <small> #'+id+' · '+esc(n.kind)+(allocated.has(id)?' · Alocado':compatible&&plan().includes(id)?' · Rota recomendada':'')+'</small>'+(n.stats.length?n.stats.map(s=>'<p>'+esc(s)+'</p>').join(''):'<p class="muted">Sem descrição de modificador.</p>');draw()}
   function refreshRoute(){
    const route=plan();const steps=compatible?validateRoute(data,allocated,route):[];
+   const open=steps.filter(s=>!s.done).length;
+   $('wRouteCount').textContent=compatible?open+' / '+route.length:'Monge';
+   $('wRouteCount').title='Pontos restantes na rota selecionada';
+   $('wRouteLabel').textContent=compatible?(open?'Pontos restantes na rota':'Rota já alocada'):'Exemplo de rota';
    $('wRouteNodes').innerHTML=route.map((id,i)=>{const step=steps[i];return '<button data-wnode="'+id+'" class="'+(step?.done?'done':'')+'">'+(step?.done?'✓ ':(routeChoice==='endgame'?'Nv. '+(68+i):i+1)+' · ')+esc(routeChoice==='endgame'&&CI.slice(0,4).includes(id)?'+5 Inteligência':nodeName(id))+'<small>'+esc((data.byId.get(id)?.stats||[]).join(' · '))+(id===56349?' · Só com 4.000+ ES, recarga confiável e 75% nas três resistências elementais. Caso contrário, guarde o ponto.':id===3215?' · Confira o consumo de mana antes de alocar.':'')+(step&&!step.connected?' · sem conexão':'')+'</small></button>'}).join('');
    routeStatus.textContent=!compatible?'Importe uma árvore compatível para validar a rota.':steps.some(s=>!s.connected)?'A rota não está totalmente conectada à build importada. Abra Otimizar passivas para recalcular antes de gastar pontos.':steps.filter(s=>!s.done).length+' novos pontos conectados à alocação importada.';
    document.querySelectorAll('[data-wnode]').forEach(el=>el.onclick=()=>{const id=+el.dataset.wnode;fit(all.filter(n=>n.id===id||data.byId.get(id)?.links.includes(n.id)));display(id)});
@@ -372,13 +376,24 @@
    entry.onclick=()=>openExileMarket();
    $('settings').before(entry);
   }
-  for(const el of content.querySelectorAll('[data-select]'))el.setAttribute('aria-pressed',String(el.classList.contains('active')));
+  for(const el of content.querySelectorAll('[data-select]')){
+   el.setAttribute('aria-pressed',String(el.classList.contains('active')));
+   el.title=state[el.dataset.select]?buildLabel(state[el.dataset.select]):'Versão vazia';
+  }
+  const welcome=tab==='Visão geral'&&!keys.some(k=>state[k]);
+  main.classList.toggle('i-welcome',welcome);
   main.classList.toggle('i-has-build',!!b);const hero=main.querySelector('.hero');if(!hero.parentElement.classList.contains('i-intro')){const intro=document.createElement('div');intro.className='i-intro';hero.before(intro);intro.append(hero,$('home'))}
   hero.innerHTML='<div class="eyebrow">Laboratório de builds</div><h1>Planejamento <span>'+esc(b?.character?.className==='Monk'&&b?.character?.ascendClassName==='Invoker'?'Froststorm':'de build')+'</span></h1><p class="muted">'+(b?esc(buildLabel(b))+' · '+esc(origin(b)):'Importe um snapshot do Path of Building 2')+'</p>';
   document.querySelector('footer').firstChild.textContent='ExileLab · Imperial Edition · Dados locais · ';
   content.parentElement.classList.toggle('i-overview-shell',tab==='Visão geral');
   if(tab==='Visão geral'&&!b){
-   if(!keys.some(k=>state[k]))content.replaceChildren();
+   if(welcome){
+    hero.querySelector('p').textContent='Importe sua build do Path of Building 2 para comparar itens, planejar passivas e simular combates.';
+    $('home').querySelector('.steps')?.remove();
+    $('home').querySelector('h2').textContent='Sua primeira build';
+    $('newImport').textContent='Importar código ou arquivo';
+    content.replaceChildren();
+   }
    return;
   }
   if(tab==='Visão geral'||tab==='Passivas'){
@@ -406,6 +421,11 @@
  window.exileTradeComparison=marketComparison;
  window.exileTradeBindArt=bindArt;
  const originalRender=render;
- render=function(){originalRender();workspaceLayout()};
+ let previousTab=tab;
+ render=function(){
+  originalRender();workspaceLayout();
+  if(tab!==previousTab)window.scrollTo(0,0);
+  previousTab=tab;
+ };
  render();
 })();

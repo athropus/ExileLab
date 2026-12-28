@@ -185,7 +185,9 @@
       cache=catalog;
       const info=M.profile(b,catalog),slots=equipmentRows(b,info.set);
       if(!info.pick)throw Error('Não há habilidades ativas neste conjunto de armas.');
-      const first=slots.find(x=>x[0]===slot)?.[0]||slots[0][0];
+      const basket=desktop&&baskets.get(original)||{items:[]};
+      if(desktop)baskets.set(original,basket);
+      const first=slots.find(x=>x[0]===(slot||basket.slot))?.[0]||slots[0][0];
       const lg=leagueOf(b);
       const opts=shopOptions;
       const sources=[...(app?.item?[['capture','Prints do Trade']]:[]),...(source.active?[['feed','Anúncios autorizados']]:[]),
@@ -234,20 +236,20 @@
       });
       const val=id=>$(id).value;
       // Keep only validated items, in memory and scoped to this imported character.
-      const items=baskets.get(original)||[];
-      if(desktop)baskets.set(original,items);
+      const {items}=basket;
       const itemCategory=x=>x.kind==='Flask'?(/Life Flask$/.test(x.base)?'flask.life':/Mana Flask$/.test(x.base)?'flask.mana':''):category(x.kind);
       const compatible=(item,q)=>matches(q,item.kind,item.base);
       function chooseItem(x){
         const cat=itemCategory(x),weap=SHOP_WEAPON_CATS.includes(cat);
         const off=['armour.shield','armour.buckler','armour.focus','armour.quiver'].includes(cat);
         // Stay on a deliberately selected ring, charm or weapon set.
-        const row=weap?slots.find(t=>t[0].startsWith(off?'Weapon 2':'Weapon 1')):
-          slots.find(t=>t[0]===val('mkSlot')&&cat&&t[2]===cat)||slots.find(t=>cat&&t[2]===cat);
+        const chosen=slots.find(t=>t[0]===val('mkSlot'));
+        const stay=chosen[3]==='weapon'&&val('mkCategory')===cat;
+        const row=weap?(stay?chosen:slots.find(t=>t[0].startsWith(off?'Weapon 2':'Weapon 1'))):
+          cat&&chosen[2]===cat?chosen:slots.find(t=>cat&&t[2]===cat);
         if(!row){controls();return}
-        $('mkSlot').value=row[0];controls(true);
-        if(weap)$('mkCategory').value=cat;
-        controls();
+        $('mkSlot').value=row[0];
+        controls(true,false,weap?cat:'');
       }
       function showCopies(q){
         const list=$('mkCopies'),total=items.length;
@@ -271,10 +273,10 @@
         if(!current()||val('mkMode')!=='copy')return;
         const field=$('mkPaste'),note=$('mkFeedback');
         try{
-          const {added,notes}=ExileClipboard.add(items,text,catalog);
+          const {added,notes,priceUpdated}=ExileClipboard.add(items,text,catalog);
           // A malformed entry never replaces the existing queue.
           if(added.length)chooseItem(added[0]);
-          else if(items.length)showCopies(selection());
+          else if(priceUpdated)controls();
           note.textContent=notes.join(' ');
           field.value='';
         }catch(e){note.textContent=e.message}
@@ -286,8 +288,11 @@
         for(const btn of root.querySelectorAll('[data-source]'))btn.onclick=()=>{
           if(val('mkMode')===btn.dataset.source)return;
           $('mkMode').value=btn.dataset.source;
-          controls();
-          if(val('mkMode')==='copy')field.focus({preventScroll:true});
+          if(val('mkMode')==='copy'){
+            if(items.length&&!items.some(x=>compatible(x,selection())))chooseItem(items[0]);
+            else controls();
+            field.focus({preventScroll:true});
+          }else controls();
         };
         // Only a deliberate paste in this dialog, never polling the clipboard on focus.
         modal.addEventListener('paste',e=>{
@@ -299,7 +304,7 @@
         modal.addEventListener('keydown',e=>{
           if(!current()||val('mkMode')!=='copy'||e.isComposing||e.repeat||e.key!=='Enter'||!(e.ctrlKey||e.metaKey))return;
           e.preventDefault();
-          if(field.value.trim())importCopy(field.value);
+          if(field.value.trim()){importCopy(field.value);if(note.textContent)return}
           if(!$('mkSearch').disabled)$('mkForm').requestSubmit();
           else if(!items.length&&!note.textContent)note.textContent='Cole o item antes de comparar.';
         },{signal:life.signal});
@@ -418,7 +423,7 @@
         return M.hints(q.chosen,shopWeightDefaults(b,d),b.playerStats,q.goal);
       }
       let seq=0,ctl;
-      function controls(resetSlot=false,resetSkill=false){
+      function controls(resetSlot=false,resetSkill=false,categoryHint=''){
         const n=++seq;
         ctl?.abort();
         $('mkSearch').disabled=false;$('mkStop').hidden=true;
@@ -429,7 +434,7 @@
           $('mkCurrent').textContent=item?.name||'Posição vazia';
           $('mkBase').textContent=item?.base||'';
           $('mkCategoryLabel').hidden=row[3]!=='weapon';
-          $('mkCategory').innerHTML='<option value="">Selecionar tipo</option>'+opts(SHOP_WEAPON_CATS.map(k=>[k,SHOP_CAT_NAMES[k]]),category(item?.kind));
+          $('mkCategory').innerHTML='<option value="">Selecionar tipo</option>'+opts(SHOP_WEAPON_CATS.map(k=>[k,SHOP_CAT_NAMES[k]]),categoryHint||category(item?.kind));
         }
         const q=selection(),s=q.chosen;
         if(resetSkill){
@@ -448,11 +453,14 @@
         }
         if($('mkReview'))$('mkReview').hidden=q.mode!=='capture';
         $('mkSearch').textContent=q.mode==='capture'?'Comparar com o equipado':guided?'Preparar busca de raros':'Pesquisar e simular';
-        if(copy)showCopies(q);
         $('mkFileLabel').hidden=q.mode!=='file';
         $('mkLeagueLabel').hidden=$('mkCapLabel').hidden=saved;
         $('mkGoal').querySelector('option[value=value]').disabled=saved||guided;
         if((saved||guided)&&q.goal==='value')q.goal=$('mkGoal').value='balanced';
+        if(copy){
+          showCopies(q);
+          Object.assign(basket,{slot:q.slot,category:q.category,group:s.id,goal:q.goal,variant:val('mkSet')});
+        }
         $('mkMechanics').textContent=['Grupo '+s.id,'Gema '+s.gem.level+' / '+s.gem.quality+'%',...s.tags.map(k=>labels[k]).filter(Boolean)].join(' · ');
         $('mkReason').textContent=(info.estimated?'O XML indica '+(info.declared?.name||'um grupo indisponível')+'. Sugestão pelas gemas ativas: '+info.pick.name+'. ':'')+
           (s.supports.length?'Suportes: '+s.supports.join(', ')+'.':'');
@@ -480,10 +488,16 @@
       $('mkAdvanced').onclick=()=>{const q=selection();life.abort();shopModal(q.slot)};
       $('mkStop').onclick=()=>ctl?.abort();
       if(app?.enabled&&!source.active)$('mkMode').value='guided';
-      controls(true,true);
+      const last={...basket};
+      if(desktop&&info.live.some(x=>x.id===last.group))$('mkGroup').value=String(last.group);
+      if(desktop&&last.goal)$('mkGoal').value=last.goal;
+      controls(true,true,desktop&&!slot?last.category:'');
       if(desktop){
+        if(last.variant&&Array.from($('mkSet').options).some(opt=>opt.value===last.variant)){
+          $('mkSet').value=last.variant;basket.variant=last.variant;
+        }
         bindClipboard();
-        if(!slot&&items.length)chooseItem(items[0]);
+        if(!slot&&items.length&&!items.some(x=>compatible(x,selection())))chooseItem(items[0]);
         if(matchMedia('(pointer:fine)').matches)$('mkPaste').focus({preventScroll:true});
       }
       const buildHash=await hashXML(b.originalXML);

@@ -63,7 +63,13 @@ async function main(){
   assert.equal(results[2].sanctified,true);
   const copied=require('./market-copy.cjs');
   const mixed=parse(copied.staff);
-  const actual=await run({...options,xml:equipped,market:{slot:'Weapon 1',audit:true,items:[mixed.raw]}});
+  const clipboard=require('../market-clipboard.js');
+  const game=clipboard.add([],copied.gameStaff,{bases:{'Dreaming Quarterstaff':'Warstaff'}}).added[0];
+  const actual=await run({...options,xml:equipped,market:{slot:'Weapon 1',audit:true,items:[mixed.raw,game.raw]}});
+  const native=actual.market.candidates[1];
+  console.log('Native clipboard weapon',JSON.stringify({error:native.error,lines:native.lines,unsupported:native.unsupported,issues:native.issues,
+    inactive:native.inactiveBonded,level:native.output?.SkillLevel,fire:native.output?.FireResist,dps:native.output?.CombinedDPS,
+    referenceDPS:actual.market.candidates[0].output?.CombinedDPS}));
   const tested=actual.market.candidates[0];
   console.log('Idol + Perfect Storm',JSON.stringify({error:tested.error,lines:tested.lines,unsupported:tested.unsupported,issues:tested.issues,
     inactive:tested.inactiveBonded,level:tested.output?.SkillLevel,fire:tested.output?.FireResist,original:actual.market.baseline.FireResist}));
